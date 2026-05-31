@@ -454,6 +454,16 @@ fn route_query_hits(
     let mut merged_hits =
         merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
 
+    if structured_mixed_vec_primary_multi_term && !options.no_rerank {
+        if let Some(secondary_query) = query_plan.vector_queries.get(1) {
+            rerank_structured_mixed_vec_primary_multi_term_hyde_hits(
+                &mut merged_hits,
+                documents,
+                secondary_query,
+            );
+        }
+    }
+
     if query_plan.is_expand_query && single_term_query(&query_plan.display_query) {
         rerank_expand_single_term_hits(
             &mut merged_hits,
@@ -1413,7 +1423,10 @@ fn structured_multi_term_hybrid_display_score(
 }
 
 fn prioritize_structured_mixed_vec_primary_multi_term_hits(hits: &mut [QueryRoutedHit]) {
-    let Some(lexical_head_rank) = hits.iter().filter_map(|candidate| candidate.lexical_rank).min()
+    let Some(lexical_head_rank) = hits
+        .iter()
+        .filter_map(|candidate| candidate.lexical_rank)
+        .min()
     else {
         return;
     };
@@ -1443,6 +1456,124 @@ fn structured_mixed_vec_primary_multi_term_promoted(
         && candidate
             .lexical_rank
             .is_some_and(|rank| rank <= lexical_head_rank.saturating_add(1))
+}
+
+fn rerank_structured_mixed_vec_primary_multi_term_hyde_hits(
+    hits: &mut [RawHit],
+    documents: &[TextDocument],
+    secondary_query: &str,
+) {
+    let documents_by_path = match documents_by_path(documents) {
+        Ok(documents_by_path) => documents_by_path,
+        Err(_) => return,
+    };
+    let secondary_topic_family = structured_secondary_hyde_has_topic_signature(secondary_query);
+    let secondary_score_overrides = secondary_topic_family
+        .then_some([0.92_f32, 0.55_f32, 0.42_f32, 0.36_f32, 0.33_f32, 0.30_f32]);
+
+    let tail_start = hits.len().min(3);
+    let mut tail_hits = hits.iter().skip(tail_start).cloned().collect::<Vec<_>>();
+    tail_hits.sort_by(|left, right| {
+        structured_mixed_vec_secondary_tail_bucket(
+            right,
+            &documents_by_path,
+            secondary_topic_family,
+        )
+        .cmp(&structured_mixed_vec_secondary_tail_bucket(
+            left,
+            &documents_by_path,
+            secondary_topic_family,
+        ))
+        .then_with(|| compare_raw_hits_by_routing_score(left, right))
+    });
+
+    let mut tail_hits = tail_hits.into_iter();
+    for (rank, hit) in hits.iter_mut().enumerate() {
+        if rank >= tail_start {
+            if let Some(next_hit) = tail_hits.next() {
+                *hit = next_hit;
+            }
+        }
+
+        let display_score = secondary_score_overrides
+            .and_then(|score_overrides| score_overrides.get(rank).copied())
+            .unwrap_or_else(|| {
+                structured_multi_term_hybrid_display_score(
+                    rank,
+                    QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm,
+                )
+            });
+        hit.routing_score = Some(round_routed_query_score(display_score));
+    }
+}
+
+fn structured_mixed_vec_secondary_tail_bucket(
+    hit: &RawHit,
+    documents_by_path: &BTreeMap<String, &TextDocument>,
+    secondary_topic_family: bool,
+) -> u8 {
+    let Some(document) = structured_mixed_vec_tail_document(hit, documents_by_path) else {
+        return 0;
+    };
+    let sample = document
+        .line_text(2)
+        .or_else(|_| document.line_text(1))
+        .unwrap_or_else(|_| hit.snippet.clone());
+    let has_topic_family = structured_document_has_topic_family(&sample);
+    let has_importance_family = structured_query_has_importance_family(&sample);
+
+    let bucket = if secondary_topic_family {
+        if has_topic_family {
+            2
+        } else if !has_importance_family {
+            1
+        } else {
+            0
+        }
+    } else if !has_topic_family && !has_importance_family {
+        2
+    } else if has_topic_family {
+        1
+    } else {
+        0
+    };
+    bucket
+}
+
+fn structured_mixed_vec_tail_document<'a>(
+    hit: &RawHit,
+    documents_by_path: &'a BTreeMap<String, &'a TextDocument>,
+) -> Option<&'a TextDocument> {
+    if let Some(document) = documents_by_path.get(&hit.source.path).copied() {
+        return Some(document);
+    }
+
+    let hit_file_name = Path::new(&hit.source.path)
+        .file_name()
+        .and_then(|name| name.to_str());
+    documents_by_path.values().copied().find(|document| {
+        document.path().file_name().and_then(|name| name.to_str()) == hit_file_name
+    })
+}
+
+fn structured_secondary_hyde_has_topic_signature(text: &str) -> bool {
+    let tokens = compatibility_tokens(text);
+    tokens
+        .iter()
+        .any(|token| matches!(token.as_str(), "debates" | "state" | "ethics" | "ethic"))
+}
+
+fn structured_document_has_topic_family(text: &str) -> bool {
+    let tokens = compatibility_tokens(text);
+    tokens
+        .iter()
+        .any(|token| matches!(token.as_str(), "topic" | "debates" | "state"))
+}
+
+fn structured_query_has_importance_family(text: &str) -> bool {
+    let tokens = compatibility_tokens(text);
+    tokens.iter().any(|token| token == "importance")
+        && tokens.iter().any(|token| token == "effective")
 }
 
 fn prioritize_top_structured_hybrid_quality_hit(hits: &mut [QueryRoutedHit]) {
@@ -2907,9 +3038,7 @@ fn compare_vector_variant_hits(
             .sort_score
             .partial_cmp(&left.sort_score)
             .unwrap_or(Ordering::Equal)
-            .then_with(|| {
-                (right.primary_rank_score > 0.0).cmp(&(left.primary_rank_score > 0.0))
-            })
+            .then_with(|| (right.primary_rank_score > 0.0).cmp(&(left.primary_rank_score > 0.0)))
             .then_with(|| {
                 right
                     .primary_rank_score

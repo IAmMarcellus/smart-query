@@ -4709,6 +4709,100 @@ fn query_typed_multi_term_broader_query_shaped_revealed_importance_replay_matche
 }
 
 #[test]
+fn query_typed_multi_term_broader_query_shaped_active_replay_hyde_matches_live_qmd_order()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let hybrid_query = "lex: definition of retrieval\nvec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers debates surrounding the ethics of data retrieval practices. Proper implementation follows established patterns and best practices.</think>";
+    let smart_hybrid_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn query_typed_multi_term_broader_query_shaped_frozen_replay_hyde_matches_live_qmd_order()
+-> Result<(), String> {
+    if !qmd_available() {
+        eprintln!("skipping qmd side-by-side test because `qmd` is not available on PATH");
+        return Ok(());
+    }
+
+    let _guard = qmd_test_guard()?;
+
+    let harness = HarnessWorkspace::setup_with_fixture_dir("fixtures/corpus-vsearch-query-shaped")?;
+    prepare_qmd_collection_with_embeddings(&harness)?;
+
+    let hybrid_query = "lex: definition of retrieval\nvec: definition of retrieval and its importance\nhyde: The topic of expand: retrieval covers definition of retrieval and its importance. Proper implementation follows established patterns and best practices.";
+    let smart_hybrid_output = run_smart_query(
+        harness.path(),
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+    let qmd_hybrid_output = run_qmd_harness(
+        &harness,
+        &[
+            "query",
+            hybrid_query,
+            "--collection",
+            &harness.collection_name,
+            "--json",
+        ],
+    )?;
+
+    assert_eq!(
+        parse_smart_query_search_hits_in_order(&smart_hybrid_output)?,
+        parse_qmd_search_hits_in_order(&qmd_hybrid_output)?
+    );
+    assert_eq!(
+        parse_smart_query_search_scores(&smart_hybrid_output)?,
+        parse_qmd_search_scores(&qmd_hybrid_output)?
+    );
+
+    Ok(())
+}
+
+#[test]
 fn query_typed_multi_term_broader_query_shaped_revealed_query_family_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
