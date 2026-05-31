@@ -1,9 +1,9 @@
 {
   "projectName": "smart-query",
   "memorySystemVersion": 1,
-  "currentStage": "broader-expand-two-vec-replay-fix-landed-awaiting-fresh-real-rerun",
-  "currentFocus": "Fresh 2026-05-31 03:15 UTC follow-through landed a narrow mixed-vec secondary-HYDE replay fix, kept the maintained active/frozen/revealed live-qmd replay slice green, and re-ran the ignored live broader helper without reopening the newest emitted bundle. The remaining gap is evidence: the older real shared-head bundle 1780195860143350250-1280081 still only exists as archived artifact summaries, so its beta-first replay rotation has not yet been re-executed under the new binary.",
-  "nextPriority": "Keep the new replay path in place and generate fresh current-binary evidence for the older real two-vec replay family so we can tell whether bundle 1780195860143350250-1280081 still keeps the shared beta-first replay rotation or whether the narrow runtime fix actually closes that seam.",
+  "currentStage": "broader-expand-archived-shared-head-rerun-landed-active-live-root-seam-next",
+  "currentFocus": "Fresh 2026-05-31 04:00 UTC follow-through kept the narrow mixed-vec replay runtime path intact, added a helper to reconstruct archived split bundles under the current smart-query binary, and used it to rerun archived bundle 1780195860143350250-1280081. That older bundle no longer preserves the stale beta-first full-replay row under the current binary: full smart-query replay now exact-matches qmd replay, so the remaining open seam shifts back to the still-live active bundle 1780078678729209623-3959418 and to integrating the archived-bundle rerun path into the broader family workflow.",
+  "nextPriority": "Keep the new replay path in place, treat archived bundle 1780195860143350250-1280081 as replay-green under fresh current-binary evidence, and spend the next pass either on the still-live active bundle 1780078678729209623-3959418 or on integrating the archived-bundle rerun path into the broader family workflow so stale archived smart-query rows stop counting as current evidence.",
   "architecture": {
     "retrievalEngine": "smart-query",
     "modeledMemoryLayer": "OpenMem",
