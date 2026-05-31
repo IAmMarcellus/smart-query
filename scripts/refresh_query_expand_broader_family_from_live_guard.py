@@ -69,6 +69,20 @@ BUCKET_LABELS = {
     "query_two": "query-#2",
     "later_query_drift": "later-query drift",
 }
+REPLAY_SENSITIVITY_ORDER_FIELD_SPECS = (
+    ("qmd_replay", "local_qmd_replay_order", "replay_order"),
+    ("smart_query_replay", "local_smart_query_replay_order", "smart_query_replay_order"),
+    (
+        "smart_query_replay_lex_only",
+        "local_smart_query_replay_lex_only_order",
+        "smart_query_replay_lex_only_order",
+    ),
+    (
+        "smart_query_replay_vec_only",
+        "local_smart_query_replay_vec_only_order",
+        "smart_query_replay_vec_only_order",
+    ),
+)
 
 
 def build_live_guard_command(test_name: str) -> list[str]:
@@ -127,6 +141,27 @@ def build_report_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, pathl
     )
 
 
+def build_active_vs_frozen_replay_sensitivity_json_path(output_prefix: pathlib.Path) -> pathlib.Path:
+    prefix = output_prefix.expanduser()
+    return prefix.parent / f"{prefix.name}-active-vs-frozen-replay-sensitivity.json"
+
+
+def resolve_existing_frozen_pair_report_json(
+    report_payload: object,
+    *,
+    source_prefix: str,
+) -> tuple[pathlib.Path | None, str | None]:
+    if not isinstance(report_payload, dict):
+        return None, None
+    frozen_pair_report_json = report_payload.get("frozen_pair_report_json")
+    if not isinstance(frozen_pair_report_json, str) or not frozen_pair_report_json.strip():
+        return None, None
+    candidate = pathlib.Path(frozen_pair_report_json).expanduser()
+    if not candidate.exists():
+        return None, None
+    return candidate.resolve(), f"{source_prefix}.frozen_pair_report_json"
+
+
 def run_command(argv: Sequence[str], *, capture_output: bool) -> subprocess.CompletedProcess[str]:
     print("+", " ".join(str(arg) for arg in argv))
     return subprocess.run(
@@ -147,6 +182,11 @@ def load_json_object(path: pathlib.Path) -> dict[str, object]:
     if not isinstance(payload, dict):
         raise ValueError(f"expected top-level object in json file {path}")
     return payload
+
+
+def write_json_object(path: pathlib.Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def infer_report_output_prefix(report_json_path: pathlib.Path) -> pathlib.Path:
@@ -6449,6 +6489,37 @@ def annotate_rebuilt_report(
             "pair_report_json": summary.get("pair_report_json"),
             "family_report_json": summary.get("family_report_json"),
             "current_code_reread_report_json": summary.get("current_code_reread_report_json"),
+            "frozen_pair_report_json": summary.get("frozen_pair_report_json"),
+            "active_vs_frozen_replay_sensitivity_json": summary.get(
+                "active_vs_frozen_replay_sensitivity_json"
+            ),
+            "active_vs_frozen_replay_sensitivity": summary.get(
+                "active_vs_frozen_replay_sensitivity"
+            ),
+            "active_vs_frozen_replay_sensitivity_status": summary.get(
+                "active_vs_frozen_replay_sensitivity_status"
+            ),
+            "active_vs_frozen_replay_sensitivity_summary": summary.get(
+                "active_vs_frozen_replay_sensitivity_summary"
+            ),
+            "active_vs_frozen_replay_sensitivity_qmd_replay_relation": summary.get(
+                "active_vs_frozen_replay_sensitivity_qmd_replay_relation"
+            ),
+            "active_vs_frozen_replay_sensitivity_smart_query_replay_relation": summary.get(
+                "active_vs_frozen_replay_sensitivity_smart_query_replay_relation"
+            ),
+            "active_vs_frozen_replay_sensitivity_smart_query_replay_lex_only_relation": summary.get(
+                "active_vs_frozen_replay_sensitivity_smart_query_replay_lex_only_relation"
+            ),
+            "active_vs_frozen_replay_sensitivity_smart_query_replay_vec_only_relation": summary.get(
+                "active_vs_frozen_replay_sensitivity_smart_query_replay_vec_only_relation"
+            ),
+            "active_vs_frozen_replay_sensitivity_active_bundle_label": summary.get(
+                "active_vs_frozen_replay_sensitivity_active_bundle_label"
+            ),
+            "active_vs_frozen_replay_sensitivity_frozen_bundle_label": summary.get(
+                "active_vs_frozen_replay_sensitivity_frozen_bundle_label"
+            ),
             "newest_local_pair_status": summary.get("newest_local_pair_status"),
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
@@ -9334,6 +9405,8 @@ def build_evidence_claims(
     pair_report: dict[str, object],
     family_report: dict[str, object],
     current_code_reread_report: dict[str, object],
+    *,
+    frozen_pair_report: dict[str, object] | None = None,
 ) -> dict[str, object]:
     newest_local_pair_claim = derive_newest_local_pair_claim(pair_report)
     authoritative_family_claim = derive_family_claim(
@@ -9346,13 +9419,104 @@ def build_evidence_claims(
         newest_local_pair_claim=newest_local_pair_claim,
         newest_local_pair_report=pair_report,
     )
-    return {
+    evidence_claims = {
         "newest_local_pair": newest_local_pair_claim,
         "authoritative_family": authoritative_family_claim,
         "matching_current_code_reread": current_code_reread_claim,
         "current_code_honesty_delta": derive_current_code_honesty_delta(
             authoritative_family_claim,
             current_code_reread_claim,
+        ),
+    }
+    if isinstance(frozen_pair_report, dict):
+        evidence_claims["active_vs_frozen_replay_sensitivity"] = (
+            derive_active_vs_frozen_replay_sensitivity_claim(
+                pair_report,
+                frozen_pair_report,
+            )
+        )
+    return evidence_claims
+
+
+def derive_pair_replay_sensitivity_subject(pair_report: dict[str, object]) -> dict[str, object]:
+    split = pair_report.get("split")
+    split_dict = split if isinstance(split, dict) else {}
+    split_bundle_dir = _normalize_optional_string(pair_report.get("split_bundle_dir"))
+    bundle_label = _normalize_optional_string(pair_report.get("live_guard_bundle_label"))
+    if bundle_label is None and split_bundle_dir:
+        bundle_label = pathlib.Path(split_bundle_dir).name or None
+
+    subject = {
+        "bundle_label": bundle_label,
+        "split_bundle_dir": split_bundle_dir,
+        "query_document_source": _normalize_optional_string(split_dict.get("query_document_source")),
+        "query_document_signature": _normalize_string_list(split_dict.get("query_document_signature")),
+        "revealed_typed_query_signature": _normalize_string_list(
+            split_dict.get("revealed_typed_query_signature")
+        ),
+        "replay_divergence": _normalize_optional_string(
+            pair_report.get("replay_vs_smart_query_replay_first_divergence")
+            or split_dict.get("replay_vs_smart_query_replay_first_divergence")
+        ),
+        "replay_lex_only_divergence": _normalize_optional_string(
+            pair_report.get("replay_vs_smart_query_replay_lex_only_first_divergence")
+            or split_dict.get("replay_vs_smart_query_replay_lex_only_first_divergence")
+        ),
+        "replay_vec_only_divergence": _normalize_optional_string(
+            pair_report.get("replay_vs_smart_query_replay_vec_only_first_divergence")
+            or split_dict.get("replay_vs_smart_query_replay_vec_only_first_divergence")
+        ),
+        "replay_head_witness_status": _normalize_optional_string(
+            pair_report.get("replay_head_witness_status")
+        ),
+        "replay_head_witness_summary": _normalize_optional_string(
+            pair_report.get("replay_head_witness_summary")
+        ),
+    }
+    for prefix, top_level_field_name, split_field_name in REPLAY_SENSITIVITY_ORDER_FIELD_SPECS:
+        order = _normalize_string_list(pair_report.get(top_level_field_name))
+        if not order:
+            order = _normalize_string_list(split_dict.get(split_field_name))
+        subject[f"{prefix}_top_three"] = order[:3]
+    return subject
+
+
+def derive_active_vs_frozen_replay_sensitivity_claim(
+    active_pair_report: dict[str, object],
+    frozen_pair_report: dict[str, object],
+) -> dict[str, object]:
+    active = derive_pair_replay_sensitivity_subject(active_pair_report)
+    frozen = derive_pair_replay_sensitivity_subject(frozen_pair_report)
+
+    relations: dict[str, str] = {}
+    for prefix, _top_level_field_name, _split_field_name in REPLAY_SENSITIVITY_ORDER_FIELD_SPECS:
+        active_top_three = _normalize_string_list(active.get(f"{prefix}_top_three"))
+        frozen_top_three = _normalize_string_list(frozen.get(f"{prefix}_top_three"))
+        relations[f"{prefix}_relation"] = "same" if active_top_three == frozen_top_three else "changed"
+
+    status = "mixed_replay_sensitivity_shift"
+    if (
+        relations["qmd_replay_relation"] == "changed"
+        and relations["smart_query_replay_relation"] == "same"
+        and relations["smart_query_replay_lex_only_relation"] == "same"
+        and relations["smart_query_replay_vec_only_relation"] == "same"
+    ):
+        status = "qmd_changes_top_three_while_smart_query_branches_stay_fixed"
+    elif all(relation == "same" for relation in relations.values()):
+        status = "active_and_frozen_top_three_orders_match_across_all_replay_branches"
+
+    return {
+        "active": active,
+        "frozen": frozen,
+        **relations,
+        "status": status,
+        "summary": (
+            f"qmd replay top-three {relations['qmd_replay_relation']} "
+            f"active {','.join(_normalize_string_list(active.get('qmd_replay_top_three')))} -> "
+            f"frozen {','.join(_normalize_string_list(frozen.get('qmd_replay_top_three')))}; "
+            f"smart-query replay/full={relations['smart_query_replay_relation']}, "
+            f"lex={relations['smart_query_replay_lex_only_relation']}, "
+            f"vec={relations['smart_query_replay_vec_only_relation']}"
         ),
     }
 
@@ -9652,6 +9816,26 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
     current_code_honesty_delta_dict = (
         current_code_honesty_delta if isinstance(current_code_honesty_delta, dict) else {}
     )
+    active_vs_frozen_replay_sensitivity = evidence_claims_dict.get(
+        "active_vs_frozen_replay_sensitivity"
+    )
+    active_vs_frozen_replay_sensitivity_dict = (
+        active_vs_frozen_replay_sensitivity
+        if isinstance(active_vs_frozen_replay_sensitivity, dict)
+        else {}
+    )
+    active_replay_sensitivity_subject = active_vs_frozen_replay_sensitivity_dict.get("active")
+    active_replay_sensitivity_subject_dict = (
+        active_replay_sensitivity_subject
+        if isinstance(active_replay_sensitivity_subject, dict)
+        else {}
+    )
+    frozen_replay_sensitivity_subject = active_vs_frozen_replay_sensitivity_dict.get("frozen")
+    frozen_replay_sensitivity_subject_dict = (
+        frozen_replay_sensitivity_subject
+        if isinstance(frozen_replay_sensitivity_subject, dict)
+        else {}
+    )
     authoritative_active_latest_local_red_anchor_relation = (
         derive_active_latest_local_red_anchor_relation(
             newest_local_pair_dict,
@@ -9681,6 +9865,46 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "pair_report_json": summary.get("pair_json"),
         "family_report_json": summary.get("family_json"),
         "current_code_reread_report_json": summary.get("current_code_reread_json"),
+        "frozen_pair_report_json": summary.get("frozen_pair_report_json"),
+        "active_vs_frozen_replay_sensitivity_json": summary.get(
+            "active_vs_frozen_replay_sensitivity_json"
+        ),
+        "active_vs_frozen_replay_sensitivity_status": active_vs_frozen_replay_sensitivity_dict.get(
+            "status"
+        ),
+        "active_vs_frozen_replay_sensitivity_summary": active_vs_frozen_replay_sensitivity_dict.get(
+            "summary"
+        ),
+        "active_vs_frozen_replay_sensitivity_qmd_replay_relation": active_vs_frozen_replay_sensitivity_dict.get(
+            "qmd_replay_relation"
+        ),
+        "active_vs_frozen_replay_sensitivity_smart_query_replay_relation": active_vs_frozen_replay_sensitivity_dict.get(
+            "smart_query_replay_relation"
+        ),
+        "active_vs_frozen_replay_sensitivity_smart_query_replay_lex_only_relation": active_vs_frozen_replay_sensitivity_dict.get(
+            "smart_query_replay_lex_only_relation"
+        ),
+        "active_vs_frozen_replay_sensitivity_smart_query_replay_vec_only_relation": active_vs_frozen_replay_sensitivity_dict.get(
+            "smart_query_replay_vec_only_relation"
+        ),
+        "active_vs_frozen_replay_sensitivity_active_bundle_label": active_replay_sensitivity_subject_dict.get(
+            "bundle_label"
+        ),
+        "active_vs_frozen_replay_sensitivity_frozen_bundle_label": frozen_replay_sensitivity_subject_dict.get(
+            "bundle_label"
+        ),
+        "active_vs_frozen_replay_sensitivity_active_qmd_replay_top_three": active_replay_sensitivity_subject_dict.get(
+            "qmd_replay_top_three"
+        ),
+        "active_vs_frozen_replay_sensitivity_frozen_qmd_replay_top_three": frozen_replay_sensitivity_subject_dict.get(
+            "qmd_replay_top_three"
+        ),
+        "active_vs_frozen_replay_sensitivity_active_smart_query_replay_top_three": active_replay_sensitivity_subject_dict.get(
+            "smart_query_replay_top_three"
+        ),
+        "active_vs_frozen_replay_sensitivity_frozen_smart_query_replay_top_three": frozen_replay_sensitivity_subject_dict.get(
+            "smart_query_replay_top_three"
+        ),
         "newest_local_pair_status": newest_local_pair_dict.get("status"),
         "newest_local_pair_summary": summarize_newest_local_pair_claim(newest_local_pair_dict),
         "newest_local_pair_open_bucket_keys": newest_local_pair_dict.get("local_open_bucket_keys"),
@@ -10608,6 +10832,23 @@ def main() -> int:
         help="optional local qmd dist root to pass through to the rebuild helper",
     )
     parser.add_argument(
+        "--frozen-pair-report-json",
+        type=pathlib.Path,
+        help=(
+            "optional frozen-control pair report JSON to compare against the rebuilt active pair and carry "
+            "forward as an active-vs-frozen replay-sensitivity claim"
+        ),
+    )
+    parser.add_argument(
+        "--write-active-vs-frozen-replay-sensitivity-json",
+        type=pathlib.Path,
+        help=(
+            "optional path for the compact active-vs-frozen replay-sensitivity artifact; "
+            "defaults to <output_prefix>-active-vs-frozen-replay-sensitivity.json when "
+            "--frozen-pair-report-json is provided"
+        ),
+    )
+    parser.add_argument(
         "--propagate-live-guard-failure",
         action="store_true",
         help="exit with the ignored-live guard status after rebuilding reports instead of succeeding on evidence capture",
@@ -10632,10 +10873,22 @@ def main() -> int:
     stdout_path, stderr_path, summary_path = build_transcript_paths(output_prefix)
     rebuild_script = args.rebuild_script.expanduser()
     prior_family_report_json = args.prior_family_report_json.expanduser().resolve()
+    frozen_pair_report_json = None
+    frozen_pair_report_json_source = None
+    if args.frozen_pair_report_json is not None:
+        frozen_pair_report_json = args.frozen_pair_report_json.expanduser().resolve()
+        frozen_pair_report_json_source = "argv.--frozen-pair-report-json"
+    active_vs_frozen_replay_sensitivity_json = None
+    if args.write_active_vs_frozen_replay_sensitivity_json is not None:
+        active_vs_frozen_replay_sensitivity_json = (
+            args.write_active_vs_frozen_replay_sensitivity_json.expanduser().resolve(strict=False)
+        )
     restored_prior_family_recovery_steps: list[dict[str, object]] = []
 
     if not rebuild_script.exists():
         raise FileNotFoundError(f"missing rebuild helper: {rebuild_script}")
+    if frozen_pair_report_json is not None and not frozen_pair_report_json.exists():
+        raise FileNotFoundError(f"missing frozen pair report json: {frozen_pair_report_json}")
     if not prior_family_report_json.exists():
         if args.restore_missing_prior_family_chain:
             try:
@@ -10668,6 +10921,19 @@ def main() -> int:
             )
 
     prior_family_report = load_json_object(prior_family_report_json)
+    if frozen_pair_report_json is None:
+        frozen_pair_report_json, frozen_pair_report_json_source = resolve_existing_frozen_pair_report_json(
+            prior_family_report,
+            source_prefix="prior_family_report",
+        )
+    if active_vs_frozen_replay_sensitivity_json is None and frozen_pair_report_json is not None:
+        active_vs_frozen_replay_sensitivity_json = (
+            build_active_vs_frozen_replay_sensitivity_json_path(output_prefix).resolve(strict=False)
+        )
+    if active_vs_frozen_replay_sensitivity_json is not None and frozen_pair_report_json is None:
+        raise ValueError(
+            "--write-active-vs-frozen-replay-sensitivity-json requires --frozen-pair-report-json or prior-family metadata with frozen_pair_report_json"
+        )
     effective_test_name, test_name_source = resolve_test_name(
         args.test_name,
         prior_family_report=prior_family_report,
@@ -10852,6 +11118,15 @@ def main() -> int:
     summary["maintained_report_dir_source"] = maintained_report_dir_source
     summary["split_root"] = str(effective_split_root)
     summary["split_root_source"] = split_root_source
+    summary["frozen_pair_report_json"] = (
+        str(frozen_pair_report_json) if frozen_pair_report_json is not None else None
+    )
+    summary["frozen_pair_report_json_source"] = frozen_pair_report_json_source
+    summary["active_vs_frozen_replay_sensitivity_json"] = (
+        str(active_vs_frozen_replay_sensitivity_json)
+        if active_vs_frozen_replay_sensitivity_json is not None
+        else None
+    )
     summary["qmd_dist_root"] = str(effective_qmd_dist_root) if effective_qmd_dist_root is not None else None
     summary["qmd_dist_root_source"] = qmd_dist_root_source
     pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
@@ -10903,12 +11178,29 @@ def main() -> int:
     pair_report = load_json_object(pair_json)
     family_report = load_json_object(family_json)
     current_code_reread_report = load_json_object(current_code_reread_json)
+    frozen_pair_report = (
+        load_json_object(frozen_pair_report_json)
+        if frozen_pair_report_json is not None
+        else None
+    )
     summary["evidence_claims"] = build_evidence_claims(
         pair_report,
         family_report,
         current_code_reread_report,
+        frozen_pair_report=frozen_pair_report,
     )
     summary.update(build_convenience_summary_fields(summary))
+    summary["active_vs_frozen_replay_sensitivity"] = summary["evidence_claims"].get(
+        "active_vs_frozen_replay_sensitivity"
+    )
+    if (
+        active_vs_frozen_replay_sensitivity_json is not None
+        and isinstance(summary["active_vs_frozen_replay_sensitivity"], dict)
+    ):
+        write_json_object(
+            active_vs_frozen_replay_sensitivity_json,
+            summary["active_vs_frozen_replay_sensitivity"],
+        )
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     for report_path in (pair_json, family_json, current_code_reread_json):
@@ -10948,6 +11240,27 @@ def main() -> int:
         "/"
         f"{summary['evidence_claims']['matching_current_code_reread']['prior_family_report_reference_status']}"
     )
+    if summary.get("active_vs_frozen_replay_sensitivity_status"):
+        print(
+            "active_vs_frozen_replay_sensitivity_json="
+            f"{summary.get('active_vs_frozen_replay_sensitivity_json') or ''}"
+        )
+        print(
+            "active_vs_frozen_replay_sensitivity_status="
+            f"{summary['active_vs_frozen_replay_sensitivity_status']}"
+        )
+        print(
+            "active_vs_frozen_replay_sensitivity_qmd_replay_relation="
+            f"{summary['active_vs_frozen_replay_sensitivity_qmd_replay_relation']}"
+        )
+        print(
+            "active_vs_frozen_replay_sensitivity_smart_query_replay_relation="
+            f"{summary['active_vs_frozen_replay_sensitivity_smart_query_replay_relation']}"
+        )
+        print(
+            "active_vs_frozen_replay_sensitivity_summary="
+            f"{summary['active_vs_frozen_replay_sensitivity_summary']}"
+        )
     print(
         "newest_local_pair_open_buckets="
         f"{','.join(summary['evidence_claims']['newest_local_pair']['local_open_bucket_keys'])}"

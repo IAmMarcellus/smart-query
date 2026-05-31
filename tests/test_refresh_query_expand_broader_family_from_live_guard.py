@@ -304,6 +304,60 @@ def write_rebuilt_reports_with_evidence_claims(output_prefix: pathlib.Path, bund
     reread_json.write_text(json.dumps(reread_payload, indent=2) + "\n", encoding="utf-8")
 
 
+def write_rebuilt_reports_with_active_replay_sensitivity_seam(
+    output_prefix: pathlib.Path,
+    bundle_label: str,
+) -> None:
+    write_rebuilt_reports_with_evidence_claims(output_prefix, bundle_label)
+    pair_json, _, _ = MODULE.build_report_paths(output_prefix)
+    pair_payload = json.loads(pair_json.read_text(encoding="utf-8"))
+    pair_payload["split"].update(
+        {
+            "replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+            "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "smart_query_replay_lex_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "replay_vs_smart_query_replay_first_divergence": "#1: epsilon.md != beta.md",
+            "replay_vs_smart_query_replay_lex_only_first_divergence": "#1: epsilon.md != beta.md",
+            "replay_vs_smart_query_replay_vec_only_first_divergence": "#1: epsilon.md != beta.md",
+            "revealed_typed_query_signature": [
+                "lex:definition+retrieval",
+                "vec:definition+importance+retrieval",
+            ],
+        }
+    )
+    pair_json.write_text(json.dumps(pair_payload, indent=2) + "\n", encoding="utf-8")
+
+
+def write_frozen_replay_sensitivity_pair_report(path: pathlib.Path) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "split_bundle_dir": "/tmp/query-expand-side-by-side/1777543646516152741-4033114",
+                "split": {
+                    "query_document_source": "qmd-state-typed-plan",
+                    "query_document_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                        "hyde:definition+importance+retrieval+speculative",
+                    ],
+                    "revealed_typed_query_signature": [
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                    ],
+                },
+                "local_qmd_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "local_smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "local_smart_query_replay_lex_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "local_smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 class ExtractBundleLabelTests(unittest.TestCase):
     def test_extracts_latest_bundle_label_from_stdout_or_stderr(self) -> None:
         stdout = "replay-aware artifact bundle: /tmp/query-expand-side-by-side/111-old\n"
@@ -970,6 +1024,86 @@ class SummaryHelperTests(unittest.TestCase):
             ),
             "bundle 1778782140572859882-3528450: relation=newest_local_bundle; reopened_local=replay_order",
         )
+
+    def test_build_evidence_claims_records_active_vs_frozen_replay_sensitivity(self) -> None:
+        active_pair_report = {
+            "split_bundle_dir": "/tmp/query-expand-side-by-side/1780078678729209623-3959418",
+            "split": {
+                "order": ["epsilon.md", "beta.md", "zeta.md"],
+                "replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_lex_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "hyde:retrieval+data+speculative",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                ],
+            },
+            "cache_reset": {
+                "split": {
+                    "reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                }
+            },
+        }
+        family_report = {
+            "newest_emitted_split_bundle": {
+                "active_latest_local_red_anchor_bundle_label": "1780078678729209623-3959418",
+            },
+            "newest_emitted_split_bundle_transition": {
+                "current_bundle_label": "1780078678729209623-3959418",
+                "current_relation_status": "locally_red_newest_bundle_is_active_red_anchor",
+            },
+        }
+        frozen_pair_report = {
+            "split_bundle_dir": "/tmp/query-expand-side-by-side/1777543646516152741-4033114",
+            "split": {
+                "query_document_source": "qmd-state-typed-plan",
+                "query_document_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                    "hyde:definition+importance+retrieval+speculative",
+                ],
+                "revealed_typed_query_signature": [
+                    "lex:definition+retrieval",
+                    "vec:definition+importance+retrieval",
+                ],
+            },
+            "local_qmd_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "local_smart_query_replay_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "local_smart_query_replay_lex_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+            "local_smart_query_replay_vec_only_order": ["beta.md", "epsilon.md", "zeta.md"],
+        }
+
+        claims = MODULE.build_evidence_claims(
+            active_pair_report,
+            family_report,
+            family_report,
+            frozen_pair_report=frozen_pair_report,
+        )
+
+        sensitivity = claims["active_vs_frozen_replay_sensitivity"]
+        self.assertEqual(
+            sensitivity["status"],
+            "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+        )
+        self.assertEqual(sensitivity["qmd_replay_relation"], "changed")
+        self.assertEqual(sensitivity["smart_query_replay_relation"], "same")
+        self.assertEqual(
+            sensitivity["active"]["qmd_replay_top_three"],
+            ["epsilon.md", "beta.md", "zeta.md"],
+        )
+        self.assertEqual(
+            sensitivity["frozen"]["qmd_replay_top_three"],
+            ["beta.md", "epsilon.md", "zeta.md"],
+        )
+        self.assertIn("smart-query replay/full=same", sensitivity["summary"])
 
     def test_derive_bundle_count_contract_review_marks_pending_explicit_review(self) -> None:
         self.assertEqual(
@@ -11060,6 +11194,185 @@ class MainFlowTests(unittest.TestCase):
                     report["latest_local_anchor_freeze_vs_runtime_relation_summary"],
                     summary["latest_local_anchor_freeze_vs_runtime_relation_summary"],
                 )
+
+    def test_main_writes_active_vs_frozen_replay_sensitivity_artifact_when_frozen_pair_is_provided(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            frozen_pair_report = root / "frozen-pair.json"
+            write_frozen_replay_sensitivity_pair_report(frozen_pair_report)
+            output_prefix = root / "artifacts" / "sq-refresh"
+            bundle_label = "1780078678729209623-3959418"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: /tmp/query-expand-side-by-side/{bundle_label}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_rebuilt_reports_with_active_replay_sensitivity_seam(output_prefix, bundle_label)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            stdout_buffer = io.StringIO()
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--frozen-pair-report-json",
+                    str(frozen_pair_report),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with contextlib.redirect_stdout(stdout_buffer):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+
+            sensitivity_path = MODULE.build_active_vs_frozen_replay_sensitivity_json_path(output_prefix)
+            sensitivity_payload = json.loads(sensitivity_path.read_text(encoding="utf-8"))
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+            pair_report = json.loads(pair_json.read_text(encoding="utf-8"))
+            family_report = json.loads(family_json.read_text(encoding="utf-8"))
+            reread_report = json.loads(reread_json.read_text(encoding="utf-8"))
+
+            self.assertEqual(
+                summary["active_vs_frozen_replay_sensitivity_json"],
+                str(sensitivity_path.resolve()),
+            )
+            self.assertEqual(
+                summary["active_vs_frozen_replay_sensitivity_status"],
+                "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            )
+            self.assertEqual(summary["active_vs_frozen_replay_sensitivity"], sensitivity_payload)
+            self.assertEqual(
+                sensitivity_payload["status"],
+                "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            )
+            self.assertEqual(
+                sensitivity_payload["active"]["bundle_label"],
+                bundle_label,
+            )
+            self.assertEqual(
+                sensitivity_payload["frozen"]["bundle_label"],
+                "1777543646516152741-4033114",
+            )
+            self.assertEqual(
+                sensitivity_payload["active"]["qmd_replay_top_three"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                sensitivity_payload["frozen"]["qmd_replay_top_three"],
+                ["beta.md", "epsilon.md", "zeta.md"],
+            )
+            self.assertEqual(
+                pair_report["active_vs_frozen_replay_sensitivity_json"],
+                str(sensitivity_path.resolve()),
+            )
+            self.assertEqual(
+                family_report["active_vs_frozen_replay_sensitivity_json"],
+                str(sensitivity_path.resolve()),
+            )
+            self.assertEqual(
+                reread_report["active_vs_frozen_replay_sensitivity_json"],
+                str(sensitivity_path.resolve()),
+            )
+            stdout_text = stdout_buffer.getvalue()
+            self.assertIn(
+                f"active_vs_frozen_replay_sensitivity_json={sensitivity_path.resolve()}",
+                stdout_text,
+            )
+            self.assertIn(
+                "active_vs_frozen_replay_sensitivity_status=qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+                stdout_text,
+            )
+
+    def test_main_reuses_prior_report_annotated_frozen_pair_when_flag_is_omitted(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            frozen_pair_report = root / "known-frozen-pair.json"
+            write_frozen_replay_sensitivity_pair_report(frozen_pair_report)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text(
+                json.dumps({"frozen_pair_report_json": str(frozen_pair_report)}),
+                encoding="utf-8",
+            )
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+            bundle_label = "1780078678729209623-3959418"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    f"replay-aware artifact bundle: /tmp/query-expand-side-by-side/{bundle_label}\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_rebuilt_reports_with_active_replay_sensitivity_seam(output_prefix, bundle_label)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(run_side_effect.call_count, 2)
+
+            sensitivity_path = MODULE.build_active_vs_frozen_replay_sensitivity_json_path(output_prefix)
+            summary = json.loads(
+                MODULE.build_transcript_paths(output_prefix)[2].read_text(encoding="utf-8")
+            )
+
+            self.assertEqual(summary["frozen_pair_report_json"], str(frozen_pair_report.resolve()))
+            self.assertEqual(
+                summary["frozen_pair_report_json_source"],
+                "prior_family_report.frozen_pair_report_json",
+            )
+            self.assertEqual(
+                summary["active_vs_frozen_replay_sensitivity_json"],
+                str(sensitivity_path.resolve()),
+            )
+            self.assertTrue(sensitivity_path.exists())
+            sensitivity_payload = json.loads(sensitivity_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                sensitivity_payload["status"],
+                "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            )
 
     def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
