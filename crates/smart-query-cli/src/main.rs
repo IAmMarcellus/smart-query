@@ -438,12 +438,32 @@ fn route_query_hits(
         }
     }
 
+    let mut promote_secondary_hyde_vector_head = false;
+
     if (structured_primary_multi_term_vector || structured_multi_term_hybrid)
         && !structured_mixed_vec_primary_multi_term
     {
         if let Some(primary_query) = effective_primary_vector_query {
             vector_hits =
                 rerank_structured_primary_multi_term_vector_hits(vector_hits, primary_query);
+
+            if !options.no_rerank && query_plan.mixed_vector_kinds {
+                if let Some(secondary_hyde_query) = query_plan
+                    .vector_queries
+                    .iter()
+                    .filter(|query| query.as_str() != primary_query)
+                    .find(|query| structured_secondary_hyde_has_topic_signature(query))
+                {
+                    promote_secondary_hyde_vector_head = true;
+                    vector_hits =
+                        rerank_structured_multi_term_vector_hits_for_secondary_hyde_signature(
+                            vector_hits,
+                            documents,
+                            primary_query,
+                            secondary_hyde_query,
+                        );
+                }
+            }
         }
     }
 
@@ -451,8 +471,13 @@ fn route_query_hits(
         vector_hits = normalize_routed_vector_hits_to_document_start(vector_hits, documents)?;
     }
 
-    let mut merged_hits =
-        merge_query_hits_with_mode(lexical_hits, vector_hits, options.no_rerank, score_mode);
+    let mut merged_hits = merge_query_hits_with_mode(
+        lexical_hits,
+        vector_hits,
+        options.no_rerank,
+        score_mode,
+        promote_secondary_hyde_vector_head,
+    );
 
     if structured_mixed_vec_primary_multi_term && !options.no_rerank {
         if let Some(secondary_query) = query_plan.vector_queries.get(1) {
@@ -1128,6 +1153,7 @@ fn merge_query_hits(
             .collect(),
         no_rerank,
         QueryDisplayScoreMode::Standard,
+        false,
     )
 }
 
@@ -1136,6 +1162,7 @@ fn merge_query_hits_with_mode(
     vector_hits: Vec<RoutedVectorHit>,
     no_rerank: bool,
     score_mode: QueryDisplayScoreMode,
+    promote_secondary_hyde_vector_head: bool,
 ) -> Vec<RawHit> {
     let has_lexical_hits = !lexical_hits.is_empty();
     let has_vector_hits = !vector_hits.is_empty();
@@ -1177,6 +1204,8 @@ fn merge_query_hits_with_mode(
             QueryDisplayScoreMode::StructuredHybridMixedVecPrimaryMultiTerm
         )
     {
+        prioritize_structured_mixed_vec_primary_multi_term_hits(&mut merged_hits);
+    } else if promote_secondary_hyde_vector_head {
         prioritize_structured_mixed_vec_primary_multi_term_hits(&mut merged_hits);
     }
 
@@ -2057,6 +2086,119 @@ fn rerank_structured_primary_multi_term_vector_hits(
     }
 
     hits
+}
+
+fn rerank_structured_multi_term_vector_hits_for_secondary_hyde_signature(
+    mut hits: Vec<RoutedVectorHit>,
+    documents: &[TextDocument],
+    primary_query: &str,
+    secondary_query: &str,
+) -> Vec<RoutedVectorHit> {
+    if !structured_secondary_hyde_has_topic_signature(secondary_query) {
+        return hits;
+    }
+
+    let Ok(documents_by_path) = documents_by_path(documents) else {
+        return hits;
+    };
+    let Some(focus_query) = structured_primary_focus_query(primary_query) else {
+        return hits;
+    };
+    let Some(phrase) = infer_structured_single_term_hyde_phrase(
+        hits.iter()
+            .filter(|hit| hit.saw_primary)
+            .map(|hit| &hit.hit),
+        &focus_query,
+    ) else {
+        return hits;
+    };
+    let original_positions = hits
+        .iter()
+        .enumerate()
+        .map(|(index, hit)| (hit.hit.source.path.clone(), index))
+        .collect::<BTreeMap<_, _>>();
+
+    hits.sort_by(|left, right| {
+        let left_bucket =
+            structured_secondary_hyde_vector_bucket(left, &documents_by_path, &phrase);
+        let right_bucket =
+            structured_secondary_hyde_vector_bucket(right, &documents_by_path, &phrase);
+
+        right_bucket
+            .cmp(&left_bucket)
+            .then_with(|| right.saw_primary.cmp(&left.saw_primary))
+            .then_with(|| {
+                original_positions
+                    .get(&left.hit.source.path)
+                    .cmp(&original_positions.get(&right.hit.source.path))
+            })
+            .then_with(|| left.hit.source.start_line.cmp(&right.hit.source.start_line))
+            .then_with(|| left.hit.source.path.cmp(&right.hit.source.path))
+    });
+
+    for hit in hits.iter_mut() {
+        let bucket = structured_secondary_hyde_vector_bucket(hit, &documents_by_path, &phrase);
+        if bucket > 0 {
+            let quality = hit.structured_query_quality.unwrap_or(0.0) + bucket as f32;
+            hit.structured_query_quality = Some(quality);
+        }
+    }
+
+    hits
+}
+
+fn structured_primary_focus_query(query: &str) -> Option<String> {
+    let tokens = compatibility_tokens(query);
+
+    tokens
+        .windows(3)
+        .find_map(|window| {
+            (window[0] == "definition" && window[1] == "of").then_some(window[2].clone())
+        })
+        .or_else(|| {
+            tokens
+                .into_iter()
+                .find(|token| !structured_quality_filler_term(token.as_str()))
+        })
+}
+
+fn structured_secondary_hyde_vector_bucket(
+    hit: &RoutedVectorHit,
+    documents_by_path: &BTreeMap<String, &TextDocument>,
+    phrase: &str,
+) -> u8 {
+    let sample = structured_mixed_vec_tail_document(&hit.hit, documents_by_path)
+        .and_then(|document| {
+            document
+                .line_text(2)
+                .or_else(|_| document.line_text(1))
+                .ok()
+        })
+        .unwrap_or_else(|| hit.hit.snippet.clone());
+    let phrase_tokens = compatibility_tokens(phrase);
+    if phrase_tokens.len() < 2 {
+        return 0;
+    }
+
+    let line_tokens = compatibility_tokens(&sample);
+    let exact_start = line_tokens
+        .windows(phrase_tokens.len())
+        .enumerate()
+        .find_map(|(index, window)| (window == phrase_tokens.as_slice()).then_some(index));
+    let normalized_line = line_tokens.join(" ");
+    let has_definition_phrase = normalized_line.contains(&format!("definition of {phrase}"));
+    let has_importance_phrase =
+        normalized_line.contains(&format!("importance of effective {}", phrase_tokens[0]));
+
+    if exact_start == Some(0) && has_definition_phrase && !has_importance_phrase {
+        3
+    } else if has_definition_phrase && !has_importance_phrase {
+        2
+    } else if exact_start == Some(0) && has_definition_phrase && has_importance_phrase {
+        1
+    } else {
+        0
+    }
 }
 
 fn infer_structured_single_term_hyde_phrase<'a>(

@@ -4432,6 +4432,60 @@ fn query_typed_replay_hybrid_frozen_hyde_signature_keeps_beta_head() {
 }
 
 #[test]
+fn query_typed_replay_hybrid_live_topic_signature_with_two_vec_terms_promotes_epsilon_head() {
+    let repo = setup_broader_query_shaped_repo();
+    let active = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "lex: definition of retrieval\nvec: definition of retrieval in data processing\nvec: importance of efficient retrieval methods\nhyde: Understanding expand: retrieval is essential for modern development. Key aspects include debates surrounding retrieval vs. querying. This knowledge helps in building robust applications.",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&active)[..3],
+        [
+            "qmd://sq-fixtures/epsilon.md",
+            "qmd://sq-fixtures/beta.md",
+            "qmd://sq-fixtures/zeta.md",
+        ]
+    );
+}
+
+#[test]
+fn query_typed_replay_vec_only_live_topic_signature_with_two_vec_terms_promotes_epsilon_head() {
+    let repo = setup_broader_query_shaped_repo();
+    let active = render_query_json_from_broader_query_shaped_repo(
+        &repo,
+        "vec: definition of retrieval in data processing\nvec: importance of efficient retrieval methods\nhyde: Understanding expand: retrieval is essential for modern development. Key aspects include debates surrounding retrieval vs. querying. This knowledge helps in building robust applications.",
+        None,
+        false,
+    );
+
+    assert_eq!(
+        broader_query_shaped_hit_files(&active)[..2],
+        ["qmd://sq-fixtures/epsilon.md", "qmd://sq-fixtures/beta.md",]
+    );
+}
+
+#[test]
+fn query_typed_replay_live_topic_signature_with_two_vec_terms_keeps_mixed_vec_hyde_plan() {
+    let plan = plan_query_routing(
+        "lex: definition of retrieval\nvec: definition of retrieval in data processing\nvec: importance of efficient retrieval methods\nhyde: Understanding expand: retrieval is essential for modern development. Key aspects include debates surrounding retrieval vs. querying. This knowledge helps in building robust applications.",
+    )
+    .expect("query should parse");
+
+    assert!(plan.mixed_vector_kinds);
+    assert_eq!(
+        plan.vector_queries,
+        vec![
+            "definition of retrieval in data processing".to_owned(),
+            "importance of efficient retrieval methods".to_owned(),
+            "Understanding expand: retrieval is essential for modern development. Key aspects include debates surrounding retrieval vs. querying. This knowledge helps in building robust applications.".to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn query_typed_multi_term_lex_and_vec_on_broader_query_shaped_corpus_revealed_query_family_prefers_retrieval_topic_tail()
  {
     let repo = setup_broader_query_shaped_repo();
