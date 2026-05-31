@@ -914,13 +914,28 @@ def summarize_split_replay_head_witness(
             and qmd_head_stays_within_branch_top_three
             and promoted_heads_stay_within_qmd_top_three
         ):
-            status = (
-                "qmd_replay_head_rotates_within_qmd_top_three_across_replay_branches"
+            shared_non_qmd_promoted_head = (
+                len(promoted_head_labels_by_document) == 1
+                and qmd_replay_head
+                not in promoted_head_labels_by_document
             )
-            summary += (
-                ", so the zero-prefix seam is a head-order rotation among qmd's top three docs "
-                "rather than a missing-head document."
-            )
+            if shared_non_qmd_promoted_head:
+                promoted_head = next(iter(promoted_head_labels_by_document))
+                status = (
+                    "qmd_replay_head_rotates_under_shared_non_qmd_replay_head"
+                )
+                summary += (
+                    ", so the zero-prefix seam is now a shared "
+                    f"{promoted_head}-first head rotation across both replay branches rather than a missing-head document."
+                )
+            else:
+                status = (
+                    "qmd_replay_head_rotates_within_qmd_top_three_across_replay_branches"
+                )
+                summary += (
+                    ", so the zero-prefix seam is a head-order rotation among qmd's top three docs "
+                    "rather than a missing-head document."
+                )
         elif qmd_head_not_first_everywhere:
             status = "qmd_replay_head_present_but_not_first_across_replay_branches"
             summary += (
@@ -17056,6 +17071,21 @@ def summarize_local_replay_alignment(
         )
 
     if smart_query_replay_lex_only_order and smart_query_replay_vec_only_order:
+        lexical_head = smart_query_replay_lex_only_order[0]
+        vector_head = smart_query_replay_vec_only_order[0]
+        if (
+            lexical_head
+            and vector_head
+            and lexical_head == vector_head
+            and lexical_head != (qmd_replay_order[0] if qmd_replay_order else None)
+        ):
+            return (
+                False,
+                "replay_seam_shared_non_qmd_head_across_lexical_and_vector_branches",
+                "smart-query replay still diverges from qmd replay "
+                f"({replay_divergence_summary}), and both lexical-only replay ({str(lex_only_divergence or 'unknown divergence')}) and vector-only replay ({str(vec_only_divergence or 'unknown divergence')}) promote the same non-qmd head "
+                f"{lexical_head}, so the surviving replay seam is now shared across both replay branches rather than split between them",
+            )
         return (
             False,
             "replay_seam_still_spans_lexical_and_vector_branches",

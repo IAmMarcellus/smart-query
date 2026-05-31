@@ -13315,6 +13315,63 @@ class SplitBundleBranchSelectorSummaryTests(unittest.TestCase):
             rendered,
         )
 
+    def test_render_split_bundle_branch_selector_summary_reports_shared_non_qmd_replay_head_across_both_branches(self) -> None:
+        reports = [
+            self._report(
+                bundle_label="split-green-earlier",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                request_query_two="vec:definition+importance+retrieval",
+                revealed_query_two="vec: definition of retrieval and its importance",
+                typed_plan_query_two="vec: definition of retrieval and its importance",
+                default_order_divergence="none",
+            ),
+            self._report(
+                bundle_label="split-red-current",
+                default_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                replay_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_lex_only_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                reset_order=["zeta.md", "beta.md", "epsilon.md", "alpha.md", "delta.md", "gamma.md"],
+                request_query_two="vec:definition+retrieval+data",
+                revealed_query_two="vec: definition of retrieval in data processing",
+                typed_plan_query_two="vec: definition of retrieval in data processing",
+                default_order_divergence="none",
+            ),
+        ]
+
+        summary = MODULE.summarize_split_bundle_branch_selector_reports(reports)
+        anchor_summary = summary["latest_local_smart_query_red_anchor"]
+        rendered = MODULE.render_split_bundle_branch_selector_summary(summary)
+
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_status"],
+            "replay_seam_shared_non_qmd_head_across_lexical_and_vector_branches",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_alignment_summary"],
+            "smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md), and both lexical-only replay (#1: epsilon.md != beta.md) and vector-only replay (#1: epsilon.md != beta.md) promote the same non-qmd head beta.md, so the surviving replay seam is now shared across both replay branches rather than split between them",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_status"],
+            "qmd_replay_head_rotates_under_shared_non_qmd_replay_head",
+        )
+        self.assertEqual(
+            anchor_summary["local_replay_head_witness_summary"],
+            "qmd replay head epsilon.md still appears at smart-query replay rank 2, lexical-only replay rank 2, and vector-only replay rank 2, while smart-query replay, lexical-only replay, and vector-only replay promote beta.md (qmd replay rank 2), so the zero-prefix seam is now a shared beta.md-first head rotation across both replay branches rather than a missing-head document.",
+        )
+        self.assertIn(
+            "- anchor replay alignment: smart-query replay still diverges from qmd replay (#1: epsilon.md != beta.md), and both lexical-only replay (#1: epsilon.md != beta.md) and vector-only replay (#1: epsilon.md != beta.md) promote the same non-qmd head beta.md, so the surviving replay seam is now shared across both replay branches rather than split between them",
+            rendered,
+        )
+        self.assertIn(
+            "- anchor replay head witness: qmd replay head epsilon.md still appears at smart-query replay rank 2, lexical-only replay rank 2, and vector-only replay rank 2, while smart-query replay, lexical-only replay, and vector-only replay promote beta.md (qmd replay rank 2), so the zero-prefix seam is now a shared beta.md-first head rotation across both replay branches rather than a missing-head document.",
+            rendered,
+        )
+
     def test_render_split_bundle_branch_selector_summary_reports_anchor_and_lineage_query_families(self) -> None:
         reports = [
             self._report(
