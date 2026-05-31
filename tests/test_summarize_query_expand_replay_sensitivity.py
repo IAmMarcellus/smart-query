@@ -24,10 +24,13 @@ SPEC.loader.exec_module(MODULE)
 
 
 class SummarizeQueryExpandReplaySensitivityTests(unittest.TestCase):
-    def write_pair_report(self, root: pathlib.Path, name: str, payload: dict[str, object]) -> pathlib.Path:
+    def write_json_payload(self, root: pathlib.Path, name: str, payload: dict[str, object]) -> pathlib.Path:
         path = root / f"{name}.json"
         path.write_text(json.dumps(payload), encoding="utf-8")
         return path
+
+    def write_pair_report(self, root: pathlib.Path, name: str, payload: dict[str, object]) -> pathlib.Path:
+        return self.write_json_payload(root, name, payload)
 
     def make_pair_report(
         self,
@@ -135,6 +138,128 @@ class SummarizeQueryExpandReplaySensitivityTests(unittest.TestCase):
             ["zeta.md", "beta.md", "epsilon.md"],
         )
         self.assertEqual(summary["replay_divergence"], "#1: epsilon.md != beta.md")
+
+    def test_main_can_resolve_inputs_from_annotated_report_json(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            active_path = self.write_pair_report(
+                root,
+                "active",
+                self.make_pair_report(
+                    bundle_label="1780078678729209623-3959418",
+                    query_signature=[
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                        "hyde:retrieval+data+speculative",
+                    ],
+                    qmd_replay=["epsilon.md", "beta.md", "zeta.md"],
+                    smart_query_replay=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_replay_lex_only=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_replay_vec_only=["zeta.md", "beta.md", "epsilon.md"],
+                ),
+            )
+            frozen_path = self.write_pair_report(
+                root,
+                "frozen",
+                self.make_pair_report(
+                    bundle_label="1777543646516152741-4033114",
+                    query_signature=[
+                        "lex:definition+retrieval",
+                        "vec:definition+importance+retrieval",
+                        "hyde:definition+importance+retrieval+speculative",
+                    ],
+                    qmd_replay=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_replay=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_replay_lex_only=["beta.md", "epsilon.md", "zeta.md"],
+                    smart_query_replay_vec_only=["zeta.md", "beta.md", "epsilon.md"],
+                ),
+            )
+            report_path = self.write_json_payload(
+                root,
+                "family-refresh-summary",
+                {
+                    "pair_report_json": str(active_path),
+                    "frozen_pair_report_json": str(frozen_path),
+                    "frozen_pair_report_json_source": "prior_family_report.frozen_pair_report_json",
+                },
+            )
+
+            stdout = io.StringIO()
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    "--report-json",
+                    str(report_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(
+                rendered["status"],
+                "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            )
+            self.assertEqual(
+                rendered["active"]["pair_report_json"],
+                str(active_path.resolve()),
+            )
+            self.assertEqual(
+                rendered["frozen"]["pair_report_json"],
+                str(frozen_path.resolve()),
+            )
+
+    def test_main_reuses_embedded_comparison_from_report_json(self) -> None:
+        comparison = {
+            "active": {
+                "bundle_label": "1780078678729209623-3959418",
+                "qmd_replay_top_three": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_top_three": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_lex_only_top_three": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_vec_only_top_three": ["zeta.md", "beta.md", "epsilon.md"],
+            },
+            "frozen": {
+                "bundle_label": "1777543646516152741-4033114",
+                "qmd_replay_top_three": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_top_three": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_lex_only_top_three": ["beta.md", "epsilon.md", "zeta.md"],
+                "smart_query_replay_vec_only_top_three": ["zeta.md", "beta.md", "epsilon.md"],
+            },
+            "qmd_replay_relation": "changed",
+            "smart_query_replay_relation": "same",
+            "smart_query_replay_lex_only_relation": "same",
+            "smart_query_replay_vec_only_relation": "same",
+            "status": "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            "summary": "embedded comparison",
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            report_path = self.write_json_payload(
+                root,
+                "annotated-family-report",
+                {"active_vs_frozen_replay_sensitivity": comparison},
+            )
+
+            stdout = io.StringIO()
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    "--report-json",
+                    str(report_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered, comparison)
 
     def test_main_writes_json_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

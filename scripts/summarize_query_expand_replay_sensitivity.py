@@ -24,16 +24,48 @@ def parse_args() -> argparse.Namespace:
             "changes more than smart-query replay across that split."
         )
     )
-    parser.add_argument("active_pair_report_json", help="Path to the active pair report JSON")
-    parser.add_argument("frozen_pair_report_json", help="Path to the frozen pair report JSON")
+    parser.add_argument(
+        "active_pair_report_json",
+        nargs="?",
+        help="Path to the active pair report JSON",
+    )
+    parser.add_argument(
+        "frozen_pair_report_json",
+        nargs="?",
+        help="Path to the frozen pair report JSON",
+    )
+    parser.add_argument(
+        "--report-json",
+        help=(
+            "Annotated family-refresh summary/report JSON that already carries either "
+            "active_vs_frozen_replay_sensitivity or pair_report_json + frozen_pair_report_json"
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="Print the JSON summary to stdout")
     parser.add_argument("--write-json", help="Also write the JSON summary to this path")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.report_json:
+        if args.active_pair_report_json or args.frozen_pair_report_json:
+            parser.error("--report-json cannot be combined with positional pair report paths")
+    elif not (args.active_pair_report_json and args.frozen_pair_report_json):
+        parser.error(
+            "provide active_pair_report_json and frozen_pair_report_json, or use --report-json"
+        )
+    return args
 
 
 def read_json(path: pathlib.Path) -> Any:
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def resolve_report_path(raw_path: Any, *, base_path: pathlib.Path) -> pathlib.Path | None:
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return None
+    candidate = pathlib.Path(raw_path).expanduser()
+    if not candidate.is_absolute():
+        candidate = base_path.parent / candidate
+    return candidate.resolve(strict=False)
 
 
 def write_json(path: pathlib.Path, payload: Any) -> None:
@@ -124,6 +156,43 @@ def compare_pair_summaries(active: dict[str, Any], frozen: dict[str, Any]) -> di
     }
 
 
+def resolve_comparison_from_report(report_path: pathlib.Path) -> dict[str, Any]:
+    payload = read_json(report_path)
+    if not isinstance(payload, dict):
+        raise ValueError(f"report was not a JSON object: {report_path}")
+
+    embedded = payload.get("active_vs_frozen_replay_sensitivity")
+    if isinstance(embedded, dict):
+        return embedded
+
+    embedded_json_path = resolve_report_path(
+        payload.get("active_vs_frozen_replay_sensitivity_json"),
+        base_path=report_path,
+    )
+    if embedded_json_path is not None and embedded_json_path.exists():
+        comparison = read_json(embedded_json_path)
+        if not isinstance(comparison, dict):
+            raise ValueError(
+                "active_vs_frozen_replay_sensitivity_json did not point to a JSON object: "
+                f"{embedded_json_path}"
+            )
+        return comparison
+
+    active_path = resolve_report_path(payload.get("pair_report_json"), base_path=report_path)
+    frozen_path = resolve_report_path(payload.get("frozen_pair_report_json"), base_path=report_path)
+    if active_path is None or frozen_path is None:
+        raise ValueError(
+            "report JSON did not carry active_vs_frozen_replay_sensitivity, "
+            "active_vs_frozen_replay_sensitivity_json, or pair_report_json + "
+            "frozen_pair_report_json"
+        )
+
+    return compare_pair_summaries(
+        summarize_pair_report(active_path),
+        summarize_pair_report(frozen_path),
+    )
+
+
 def render_human_summary(comparison: dict[str, Any]) -> str:
     active = comparison["active"]
     frozen = comparison["frozen"]
@@ -168,13 +237,17 @@ def render_human_summary(comparison: dict[str, Any]) -> str:
 
 def main() -> int:
     args = parse_args()
-    active_path = pathlib.Path(args.active_pair_report_json).expanduser().resolve(strict=False)
-    frozen_path = pathlib.Path(args.frozen_pair_report_json).expanduser().resolve(strict=False)
-
-    comparison = compare_pair_summaries(
-        summarize_pair_report(active_path),
-        summarize_pair_report(frozen_path),
-    )
+    if args.report_json:
+        comparison = resolve_comparison_from_report(
+            pathlib.Path(args.report_json).expanduser().resolve(strict=False)
+        )
+    else:
+        active_path = pathlib.Path(args.active_pair_report_json).expanduser().resolve(strict=False)
+        frozen_path = pathlib.Path(args.frozen_pair_report_json).expanduser().resolve(strict=False)
+        comparison = compare_pair_summaries(
+            summarize_pair_report(active_path),
+            summarize_pair_report(frozen_path),
+        )
 
     if args.write_json:
         write_json(pathlib.Path(args.write_json).expanduser().resolve(strict=False), comparison)

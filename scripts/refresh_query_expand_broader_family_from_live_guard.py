@@ -6490,6 +6490,7 @@ def annotate_rebuilt_report(
             "family_report_json": summary.get("family_report_json"),
             "current_code_reread_report_json": summary.get("current_code_reread_report_json"),
             "frozen_pair_report_json": summary.get("frozen_pair_report_json"),
+            "frozen_pair_report_json_source": summary.get("frozen_pair_report_json_source"),
             "active_vs_frozen_replay_sensitivity_json": summary.get(
                 "active_vs_frozen_replay_sensitivity_json"
             ),
@@ -9866,6 +9867,7 @@ def build_convenience_summary_fields(summary: dict[str, object]) -> dict[str, ob
         "family_report_json": summary.get("family_json"),
         "current_code_reread_report_json": summary.get("current_code_reread_json"),
         "frozen_pair_report_json": summary.get("frozen_pair_report_json"),
+        "frozen_pair_report_json_source": summary.get("frozen_pair_report_json_source"),
         "active_vs_frozen_replay_sensitivity_json": summary.get(
             "active_vs_frozen_replay_sensitivity_json"
         ),

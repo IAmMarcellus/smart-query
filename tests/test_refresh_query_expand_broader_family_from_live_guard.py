@@ -11357,6 +11357,10 @@ class MainFlowTests(unittest.TestCase):
             summary = json.loads(
                 MODULE.build_transcript_paths(output_prefix)[2].read_text(encoding="utf-8")
             )
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+            pair_report = json.loads(pair_json.read_text(encoding="utf-8"))
+            family_report = json.loads(family_json.read_text(encoding="utf-8"))
+            reread_report = json.loads(reread_json.read_text(encoding="utf-8"))
 
             self.assertEqual(summary["frozen_pair_report_json"], str(frozen_pair_report.resolve()))
             self.assertEqual(
@@ -11372,6 +11376,18 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 sensitivity_payload["status"],
                 "qmd_changes_top_three_while_smart_query_branches_stay_fixed",
+            )
+            self.assertEqual(
+                pair_report["frozen_pair_report_json_source"],
+                "prior_family_report.frozen_pair_report_json",
+            )
+            self.assertEqual(
+                family_report["frozen_pair_report_json_source"],
+                "prior_family_report.frozen_pair_report_json",
+            )
+            self.assertEqual(
+                reread_report["frozen_pair_report_json_source"],
+                "prior_family_report.frozen_pair_report_json",
             )
 
     def test_main_reuses_prior_family_selection_mode_lane_roots_and_qmd_dist_root_when_flags_are_omitted(self) -> None:
