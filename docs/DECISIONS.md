@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-17 — Preserve direct runtime-retarget posture as first-class evidence in recorded variability summaries
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- Once the direct variability helper can distinguish stable-slice outcomes, record its `runtime_retarget_posture`, `runtime_retarget_justified`, and `recommended_next_step` fields in downstream summaries instead of re-inferring them from prose later.
+- Use that explicit posture to keep candidate-limit and no-rerank reruns gated until one repeatable smart-query-side mismatch family emerges.
+
 ## 2026-06-17 — Treat stable smart-query default-pool relation as first-class evidence on direct live-qmd variability seams
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When smart-query default stays fixed across repeated live-qmd runs, summarize whether qmd's changing default orders stay within that stable smart-query document pool or escape it, instead of collapsing both shapes into one generic “changed order” story.

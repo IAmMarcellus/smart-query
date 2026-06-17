@@ -11731,6 +11731,9 @@ class MainFlowTests(unittest.TestCase):
                     write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
                     direct_payload = {
                         "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                        "runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
+                        "runtime_retarget_justified": False,
+                        "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2",
                         "reports": [
                             {"bundle_label": "run-a"},
@@ -11783,6 +11786,15 @@ class MainFlowTests(unittest.TestCase):
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
             )
             self.assertEqual(
+                summary["direct_variability_runtime_retarget_posture"],
+                "qmd_default_instability_keep_runtime_fixed",
+            )
+            self.assertFalse(summary["direct_variability_runtime_retarget_justified"])
+            self.assertIn(
+                "genuinely new qmd branch shape appears",
+                summary["direct_variability_recommended_next_step"],
+            )
+            self.assertEqual(
                 payload["status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
             )
@@ -11793,6 +11805,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
                 stdout_buffer.getvalue(),
             )
 

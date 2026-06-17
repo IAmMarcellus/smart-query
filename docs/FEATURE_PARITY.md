@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-17 10:45 UTC
+
+- Fresh 2026-06-17 10:45 UTC builder follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus seam and turned the sharper diagnosis into a reproducible runtime-posture call instead of widening into another host-local rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m unittest tests.test_summarize_query_expand_direct_variability tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_writes_direct_variability_summary_when_inputs_are_provided`, `python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py -k 'writes_direct_variability_summary_when_inputs_are_provided'`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`.
+- [x] The in-tree downstream consumer is now aligned too: the live-guard refresh helper records `runtime_retarget_posture`, `runtime_retarget_justified`, and `recommended_next_step` explicitly when it saves a direct-variability summary.
+- [~] The direct seam is still not more closed, but the runtime call is less hand-wavy. Replaying the helper on the existing candidate-limit and no-rerank artifact sets now leaves both at `qmd_default_instability_keep_runtime_fixed`.
+- [~] The parity posture remains the same and is now easier to defend: candidate-limit still looks like `qmd_variants_escape_stable_smart_query_default_pool`, no-rerank still looks like `qmd_variants_rotate_within_stable_smart_query_default_pool`, and neither shape is yet a safe runtime target.
+
 ## Evidence gathered on 2026-06-17 10:21 UTC
 
 - Fresh 2026-06-17 10:21 UTC builder follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus seam and improved the decision tooling instead of widening into another host-local rerun.

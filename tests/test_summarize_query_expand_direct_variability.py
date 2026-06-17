@@ -158,6 +158,13 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "diagnosis": "qmd_variants_escape_stable_smart_query_default_pool",
             },
         )
+        self.assertEqual(
+            summary["runtime_retarget_posture"],
+            "qmd_default_instability_keep_runtime_fixed",
+        )
+        self.assertFalse(summary["runtime_retarget_justified"])
+        self.assertFalse(summary["safe_to_call_slice_stable"])
+        self.assertIn("only rerun if a genuinely new qmd branch shape appears", summary["recommended_next_step"])
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -208,6 +215,15 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(
                 rendered["qmd_vs_stable_smart_query_default_relation"]["diagnosis"],
                 "qmd_variants_rotate_within_stable_smart_query_default_pool",
+            )
+            self.assertEqual(
+                rendered["runtime_retarget_posture"],
+                "qmd_default_instability_keep_runtime_fixed",
+            )
+            self.assertFalse(rendered["runtime_retarget_justified"])
+            self.assertIn(
+                "stable smart-query-side mismatch family starts repeating",
+                rendered["recommended_next_step"],
             )
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
@@ -260,6 +276,51 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             summary["qmd_vs_stable_smart_query_default_relation"]["diagnosis"],
             "qmd_default_exact_matches_stable_smart_query_default",
         )
+        self.assertEqual(
+            summary["runtime_retarget_posture"],
+            "stable_exact_match_no_runtime_change_needed",
+        )
+        self.assertFalse(summary["runtime_retarget_justified"])
+        self.assertTrue(summary["safe_to_call_slice_stable"])
+        self.assertIn("No runtime change is needed for this slice", summary["recommended_next_step"])
+
+    def test_summarize_reports_marks_stable_mismatch_as_runtime_target(self) -> None:
+        reports = [
+            {
+                "bundle_label": "run-a",
+                "label": "broader standalone expand candidate-limit",
+                "qmd_order": ["epsilon.md", "alpha.md"],
+                "smart_query_order": ["epsilon.md", "beta.md"],
+                "qmd_replay_order": ["epsilon.md", "alpha.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "alpha.md"],
+                "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                "default_exact_match": False,
+            },
+            {
+                "bundle_label": "run-b",
+                "label": "broader standalone expand candidate-limit",
+                "qmd_order": ["epsilon.md", "alpha.md"],
+                "smart_query_order": ["epsilon.md", "beta.md"],
+                "qmd_replay_order": ["epsilon.md", "alpha.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "alpha.md"],
+                "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                "default_exact_match": False,
+            },
+        ]
+
+        summary = MODULE.summarize_reports(reports)
+
+        self.assertEqual(summary["status"], "stable_same_mismatch_across_runs")
+        self.assertEqual(summary["runtime_retarget_posture"], "stable_mismatch_investigate_runtime")
+        self.assertTrue(summary["runtime_retarget_justified"])
+        self.assertFalse(summary["safe_to_call_slice_stable"])
+        self.assertIn("Investigate the stable same-mismatch slice", summary["recommended_next_step"])
 
 
 if __name__ == "__main__":

@@ -199,6 +199,82 @@ def summarize_stable_pool_relation(
     }
 
 
+def summarize_runtime_retarget_posture(
+    *,
+    qmd_variants: list[list[str]],
+    smart_query_variants: list[list[str]],
+    exact_match_count: int,
+    run_count: int,
+    stable_pool_relation: dict[str, Any] | None,
+) -> dict[str, Any]:
+    qmd_changed = len(qmd_variants) > 1
+    smart_query_changed = len(smart_query_variants) > 1
+    stable_pool_diagnosis = (
+        stable_pool_relation.get("diagnosis") if stable_pool_relation else "stable_pool_relation_unavailable"
+    )
+
+    posture = "shared_variability_collect_more_evidence"
+    runtime_retarget_justified = False
+    safe_to_call_slice_stable = False
+    recommended_next_step = (
+        "Reduce scope or gather another checked artifact family before proposing a runtime change."
+    )
+
+    if not qmd_changed and not smart_query_changed:
+        if exact_match_count == run_count:
+            posture = "stable_exact_match_no_runtime_change_needed"
+            safe_to_call_slice_stable = True
+            recommended_next_step = (
+                "No runtime change is needed for this slice; only widen claims or unignore it if the"
+                " adjacent direct slices stay equally stable."
+            )
+        else:
+            posture = "stable_mismatch_investigate_runtime"
+            runtime_retarget_justified = True
+            recommended_next_step = (
+                "Investigate the stable same-mismatch slice before asking for more live reruns."
+            )
+    elif qmd_changed and not smart_query_changed:
+        posture = "qmd_default_instability_keep_runtime_fixed"
+        if stable_pool_diagnosis == "qmd_variants_escape_stable_smart_query_default_pool":
+            recommended_next_step = (
+                "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd"
+                " branch shape appears."
+            )
+        elif stable_pool_diagnosis == "qmd_variants_rotate_within_stable_smart_query_default_pool":
+            recommended_next_step = (
+                "Keep runtime fixed and only reopen runtime work if one stable smart-query-side"
+                " mismatch family starts repeating."
+            )
+        elif (
+            stable_pool_diagnosis
+            == "qmd_variants_stay_within_stable_smart_query_default_pool_but_change_window_width"
+        ):
+            recommended_next_step = (
+                "Keep runtime fixed and check whether qmd keeps changing the visible window width"
+                " before touching candidate-limit behavior."
+            )
+        else:
+            recommended_next_step = (
+                "Keep runtime fixed until qmd default order settles or one repeatable smart-query-only"
+                " mismatch emerges."
+            )
+    elif not qmd_changed and smart_query_changed:
+        posture = "smart_query_default_instability_investigate_runtime"
+        runtime_retarget_justified = True
+        recommended_next_step = (
+            "Investigate smart-query ranking instability before asking for more live reruns."
+        )
+
+    return {
+        "posture": posture,
+        "runtime_retarget_justified": runtime_retarget_justified,
+        "safe_to_call_slice_stable": safe_to_call_slice_stable,
+        "stable_pool_diagnosis": stable_pool_diagnosis,
+        "recommended_next_step": recommended_next_step,
+    }
+
+
 def classify_variability(reports: list[dict[str, Any]]) -> str:
     qmd_variants = unique_rows(reports, "qmd_order")
     smart_query_variants = unique_rows(reports, "smart_query_order")
@@ -283,6 +359,13 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
             qmd_variants,
             stable_reference=smart_query_variants[0],
         )
+    runtime_retarget = summarize_runtime_retarget_posture(
+        qmd_variants=qmd_variants,
+        smart_query_variants=smart_query_variants,
+        exact_match_count=exact_match_count,
+        run_count=len(reports),
+        stable_pool_relation=stable_pool_relation,
+    )
 
     summary = {
         "label_set": labels,
@@ -300,6 +383,10 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "smart_query_default_document_pool": smart_query_document_pool,
         "shared_default_document_pool": shared_default_document_pool,
         "qmd_vs_stable_smart_query_default_relation": stable_pool_relation,
+        "runtime_retarget_posture": runtime_retarget["posture"],
+        "runtime_retarget_justified": runtime_retarget["runtime_retarget_justified"],
+        "safe_to_call_slice_stable": runtime_retarget["safe_to_call_slice_stable"],
+        "recommended_next_step": runtime_retarget["recommended_next_step"],
         "qmd_replay_order_variants": qmd_replay_variants,
         "smart_query_replay_order_variants": smart_query_replay_variants,
         "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
@@ -324,7 +411,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         f"qmd_replay_matches={qmd_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_matches={smart_query_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}; "
-        f"stable_pool_diagnosis={stable_pool_diagnosis}"
+        f"stable_pool_diagnosis={stable_pool_diagnosis}; "
+        f"runtime_retarget_posture={runtime_retarget['posture']}"
     )
     return summary
 
@@ -353,6 +441,18 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         (
             "stable-pool diagnosis: "
             f"{(summary.get('qmd_vs_stable_smart_query_default_relation') or {}).get('diagnosis', 'unavailable')}"
+        ),
+        (
+            "runtime retarget posture: "
+            f"{summary.get('runtime_retarget_posture', 'unavailable')}"
+        ),
+        (
+            "runtime retarget justified: "
+            f"{summary.get('runtime_retarget_justified')}"
+        ),
+        (
+            "safe to call this slice stable: "
+            f"{summary.get('safe_to_call_slice_stable')}"
         ),
         (
             "qmd after-reset matches qmd default: "
@@ -385,6 +485,7 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"qmd={','.join(report.get('qmd_order') or []) or '<none>'} "
             f"smart-query={','.join(report.get('smart_query_order') or []) or '<none>'}"
         )
+    lines.append(f"recommended next step: {summary.get('recommended_next_step', '<none>')}")
     lines.append(f"summary: {summary['summary']}")
     return "\n".join(lines)
 

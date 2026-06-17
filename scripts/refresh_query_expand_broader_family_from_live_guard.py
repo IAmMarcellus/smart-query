@@ -11280,6 +11280,15 @@ def main() -> int:
         summary["direct_variability_command"] = direct_variability_command
         summary["direct_variability_summary"] = direct_variability_payload
         summary["direct_variability_status"] = direct_variability_payload.get("status")
+        summary["direct_variability_runtime_retarget_posture"] = direct_variability_payload.get(
+            "runtime_retarget_posture"
+        )
+        summary["direct_variability_runtime_retarget_justified"] = direct_variability_payload.get(
+            "runtime_retarget_justified"
+        )
+        summary["direct_variability_recommended_next_step"] = direct_variability_payload.get(
+            "recommended_next_step"
+        )
         summary["direct_variability_summary_text"] = direct_variability_payload.get("summary")
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -11296,6 +11305,11 @@ def main() -> int:
         print(f"direct_variability_summary_json={summary['direct_variability_summary_json']}")
     if summary.get("direct_variability_status") is not None:
         print(f"direct_variability_status={summary['direct_variability_status']}")
+    if summary.get("direct_variability_runtime_retarget_posture") is not None:
+        print(
+            "direct_variability_runtime_retarget_posture="
+            f"{summary['direct_variability_runtime_retarget_posture']}"
+        )
     print(
         "restored_prior_family_recovery_step_count="
         f"{summary['restored_prior_family_recovery_step_count']}"

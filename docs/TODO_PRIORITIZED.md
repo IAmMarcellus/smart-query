@@ -25,6 +25,10 @@
     - `scripts/summarize_query_expand_direct_variability.py` now reports order-variant frequencies, the shared default document pool, and a stable-smart-query-pool diagnosis when smart-query default stayed fixed.
     - Current read is now explicitly split instead of hand-wavy: candidate-limit looks like `qmd_variants_escape_stable_smart_query_default_pool`, while the covered no-rerank shape is expected to read as `qmd_variants_rotate_within_stable_smart_query_default_pool`.
     - Use that diagnosis before asking for another rerun or proposing runtime work.
+  - Fresh 2026-06-17 10:45 UTC helper follow-through turned that diagnosis into a more reproducible call on the existing artifact sets:
+    - summaries now also emit `runtime_retarget_posture`, `runtime_retarget_justified`, `safe_to_call_slice_stable`, and `recommended_next_step`, and the live-guard refresh helper now carries that posture through when it records a direct-variability summary.
+    - Replayed the helper against the existing 6-run candidate-limit and 9-run no-rerank artifact sets without changing smart-query runtime. Candidate-limit now re-renders as `qmd_default_instability_keep_runtime_fixed` with `recommended_next_step=Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.`
+    - The covered no-rerank set lands on the same keep-runtime-fixed posture, but with the narrower recommendation `only reopen runtime work if one stable smart-query-side mismatch family starts repeating.`
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -33,7 +37,7 @@
 ## NEXT
 
 1. **Turn the direct seam into a reproducible call**
-   - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the new stable-pool diagnosis plus variant-frequency fields.
+   - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the new stable-pool diagnosis, runtime-retarget posture, recommended-next-step field, and variant-frequency fields.
    - Re-run candidate-limit only if a new qmd/default or replay branch shape appears; current 6-run summary already points most strongly at qmd-side drift.
    - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 9-run summary leaves that signal at just `1/9`.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.
