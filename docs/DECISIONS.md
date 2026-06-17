@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-17 — Treat stable smart-query default-pool relation as first-class evidence on direct live-qmd variability seams
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When smart-query default stays fixed across repeated live-qmd runs, summarize whether qmd's changing default orders stay within that stable smart-query document pool or escape it, instead of collapsing both shapes into one generic “changed order” story.
+- Use that explicit pool diagnosis to separate likely qmd head rotation from a possible smart-query missing-window defect before proposing any candidate-limit or no-rerank runtime retarget.
+
 ## 2026-05-30 — Treat surviving qmd replay heads as first-class evidence on zero-prefix replay seams
 - The active broader `expand:` contract call still belongs in the compare harness and family-summary artifacts, not in smart-query runtime behavior.
 - When the active live-root replay seam still spans both lexical-only and vector-only replay branches and preserves no qmd replay prefix on either branch, do not stop at the zero-prefix fact alone.

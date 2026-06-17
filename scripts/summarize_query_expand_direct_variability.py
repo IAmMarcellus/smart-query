@@ -109,6 +109,96 @@ def relation(unique_count: int) -> str:
     return "stable" if unique_count <= 1 else "changed"
 
 
+def summarize_variant_frequencies(reports: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
+    buckets: dict[tuple[str, ...], dict[str, Any]] = {}
+    for report in reports:
+        row = list(report.get(field) or [])
+        key = tuple(row)
+        bucket = buckets.setdefault(
+            key,
+            {
+                "order": row,
+                "count": 0,
+                "bundle_labels": [],
+                "default_exact_match_count": 0,
+            },
+        )
+        bucket["count"] += 1
+        bucket["bundle_labels"].append(report.get("bundle_label"))
+        if report.get("default_exact_match"):
+            bucket["default_exact_match_count"] += 1
+    return sorted(
+        buckets.values(),
+        key=lambda bucket: (-int(bucket["count"]), tuple(bucket["order"])),
+    )
+
+
+def collect_document_pool(rows: list[list[str]]) -> list[str]:
+    seen: set[str] = set()
+    documents: list[str] = []
+    for row in rows:
+        for document in row:
+            if document in seen:
+                continue
+            seen.add(document)
+            documents.append(document)
+    return documents
+
+
+def summarize_stable_pool_relation(
+    variants: list[list[str]],
+    *,
+    stable_reference: list[str],
+) -> dict[str, Any]:
+    stable_pool = set(stable_reference)
+    variant_details: list[dict[str, Any]] = []
+    documents_outside_pool: list[str] = []
+    seen_outside_pool: set[str] = set()
+    all_within_pool = True
+    all_same_length = True
+
+    for variant in variants:
+        outside_pool = [document for document in variant if document not in stable_pool]
+        if outside_pool:
+            all_within_pool = False
+        if len(variant) != len(stable_reference):
+            all_same_length = False
+        for document in outside_pool:
+            if document in seen_outside_pool:
+                continue
+            seen_outside_pool.add(document)
+            documents_outside_pool.append(document)
+        variant_details.append(
+            {
+                "order": variant,
+                "within_stable_reference_pool": not outside_pool,
+                "documents_outside_stable_reference_pool": outside_pool,
+            }
+        )
+
+    diagnosis = "stable_reference_relation_unknown"
+    if documents_outside_pool:
+        diagnosis = "qmd_variants_escape_stable_smart_query_default_pool"
+    elif not all_same_length:
+        diagnosis = "qmd_variants_stay_within_stable_smart_query_default_pool_but_change_window_width"
+    elif len(variants) > 1:
+        diagnosis = "qmd_variants_rotate_within_stable_smart_query_default_pool"
+    elif variants and variants[0] == stable_reference:
+        diagnosis = "qmd_default_exact_matches_stable_smart_query_default"
+    elif variants:
+        diagnosis = "stable_smart_query_default_mismatch"
+
+    return {
+        "stable_reference_order": stable_reference,
+        "stable_reference_document_pool": list(stable_reference),
+        "qmd_variants_within_stable_reference_pool": all_within_pool,
+        "qmd_variants_same_length_as_stable_reference": all_same_length,
+        "qmd_documents_outside_stable_reference_pool": documents_outside_pool,
+        "qmd_variant_pool_relations": variant_details,
+        "diagnosis": diagnosis,
+    }
+
+
 def classify_variability(reports: list[dict[str, Any]]) -> str:
     qmd_variants = unique_rows(reports, "qmd_order")
     smart_query_variants = unique_rows(reports, "smart_query_order")
@@ -179,6 +269,21 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         reports, "smart_query_replay_vec_only_order"
     )
 
+    qmd_variant_frequencies = summarize_variant_frequencies(reports, "qmd_order")
+    smart_query_variant_frequencies = summarize_variant_frequencies(reports, "smart_query_order")
+    qmd_document_pool = collect_document_pool(qmd_variants)
+    smart_query_document_pool = collect_document_pool(smart_query_variants)
+    shared_default_document_pool = [
+        document for document in qmd_document_pool if document in set(smart_query_document_pool)
+    ]
+
+    stable_pool_relation: dict[str, Any] | None = None
+    if len(smart_query_variants) == 1 and smart_query_variants:
+        stable_pool_relation = summarize_stable_pool_relation(
+            qmd_variants,
+            stable_reference=smart_query_variants[0],
+        )
+
     summary = {
         "label_set": labels,
         "run_count": len(reports),
@@ -189,6 +294,12 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "mismatch_count": len(reports) - exact_match_count,
         "qmd_default_order_variants": qmd_variants,
         "smart_query_default_order_variants": smart_query_variants,
+        "qmd_default_order_variant_frequencies": qmd_variant_frequencies,
+        "smart_query_default_order_variant_frequencies": smart_query_variant_frequencies,
+        "qmd_default_document_pool": qmd_document_pool,
+        "smart_query_default_document_pool": smart_query_document_pool,
+        "shared_default_document_pool": shared_default_document_pool,
+        "qmd_vs_stable_smart_query_default_relation": stable_pool_relation,
         "qmd_replay_order_variants": qmd_replay_variants,
         "smart_query_replay_order_variants": smart_query_replay_variants,
         "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
@@ -202,13 +313,18 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "smart_query_replay_vec_only_matches_qmd_default_count": smart_query_replay_vec_only_match_count,
         "reports": reports,
     }
+
+    stable_pool_diagnosis = (
+        stable_pool_relation.get("diagnosis") if stable_pool_relation else "stable_pool_relation_unavailable"
+    )
     summary["summary"] = (
         f"status={status}; qmd_default={qmd_relation} ({len(qmd_variants)} variants); "
         f"smart_query_default={smart_query_relation} ({len(smart_query_variants)} variants); "
         f"exact_matches={exact_match_count}/{len(reports)}; "
         f"qmd_replay_matches={qmd_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_matches={smart_query_replay_match_count}/{len(reports)}; "
-        f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}"
+        f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}; "
+        f"stable_pool_diagnosis={stable_pool_diagnosis}"
     )
     return summary
 
@@ -235,6 +351,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary['qmd_replay_matches_qmd_default_count']}/{summary['run_count']}"
         ),
         (
+            "stable-pool diagnosis: "
+            f"{(summary.get('qmd_vs_stable_smart_query_default_relation') or {}).get('diagnosis', 'unavailable')}"
+        ),
+        (
             "qmd after-reset matches qmd default: "
             f"{summary['qmd_after_llm_cache_reset_matches_qmd_default_count']}/{summary['run_count']}"
         ),
@@ -251,6 +371,13 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary['smart_query_replay_vec_only_matches_qmd_default_count']}/{summary['run_count']}"
         ),
     ]
+    relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
+    if relation:
+        outside_pool = relation.get("qmd_documents_outside_stable_reference_pool") or []
+        lines.append(
+            "qmd docs outside stable smart-query default pool: "
+            f"{','.join(outside_pool) or '<none>'}"
+        )
     for report in summary.get("reports") or []:
         lines.append(
             "- "

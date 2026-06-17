@@ -118,6 +118,46 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             summary["smart_query_replay_vec_only_matches_qmd_default_count"],
             1,
         )
+        self.assertEqual(
+            summary["qmd_default_order_variant_frequencies"],
+            [
+                {
+                    "order": ["epsilon.md", "alpha.md"],
+                    "count": 1,
+                    "bundle_labels": ["run-a"],
+                    "default_exact_match_count": 0,
+                },
+                {
+                    "order": ["epsilon.md", "beta.md"],
+                    "count": 1,
+                    "bundle_labels": ["run-b"],
+                    "default_exact_match_count": 1,
+                },
+            ],
+        )
+        self.assertEqual(
+            summary["qmd_vs_stable_smart_query_default_relation"],
+            {
+                "stable_reference_order": ["epsilon.md", "beta.md"],
+                "stable_reference_document_pool": ["epsilon.md", "beta.md"],
+                "qmd_variants_within_stable_reference_pool": False,
+                "qmd_variants_same_length_as_stable_reference": True,
+                "qmd_documents_outside_stable_reference_pool": ["alpha.md"],
+                "qmd_variant_pool_relations": [
+                    {
+                        "order": ["epsilon.md", "alpha.md"],
+                        "within_stable_reference_pool": False,
+                        "documents_outside_stable_reference_pool": ["alpha.md"],
+                    },
+                    {
+                        "order": ["epsilon.md", "beta.md"],
+                        "within_stable_reference_pool": True,
+                        "documents_outside_stable_reference_pool": [],
+                    },
+                ],
+                "diagnosis": "qmd_variants_escape_stable_smart_query_default_pool",
+            },
+        )
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -164,6 +204,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(
                 rendered["status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+            )
+            self.assertEqual(
+                rendered["qmd_vs_stable_smart_query_default_relation"]["diagnosis"],
+                "qmd_variants_rotate_within_stable_smart_query_default_pool",
             )
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
@@ -212,6 +256,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertEqual(summary["status"], "stable_exact_match_across_runs")
         self.assertEqual(summary["exact_match_count"], 2)
         self.assertEqual(summary["mismatch_count"], 0)
+        self.assertEqual(
+            summary["qmd_vs_stable_smart_query_default_relation"]["diagnosis"],
+            "qmd_default_exact_matches_stable_smart_query_default",
+        )
 
 
 if __name__ == "__main__":
