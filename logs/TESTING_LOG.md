@@ -2,6 +2,12 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-06-17 08:22 UTC):
+  - Kept the slice narrow on the direct live-qmd broader query-shaped-corpus no-rerank seam and re-asked only whether the lone earlier smart-query replay-aligned rerun would reproduce.
+  - Re-ran `python3 -m unittest tests.test_summarize_query_expand_direct_variability` (`OK`), `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` three more times.
+  - Results: fresh bundles `1781684369199867065-171146`, `1781684515550268188-173314`, and `1781684566925758127-174329` expanded the no-rerank variability sample to 9 runs; `/tmp/sq-20260617T0822Z-direct-no-rerank-variability-summary.json` now reports `qmd_default changed (4 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=4/9`, `qmd_replay_matches=3/9`, `smart_query_replay_matches=1/9`, `smart_query_replay_lex_only_matches=0/9`, and `smart_query_replay_vec_only_matches=0/9`.
+  - Conclusion: the earlier no-rerank replay-alignment sample did not repeat. The honest parity/quality call is still to keep the direct trio ignored and avoid a runtime retarget unless that smart-query-aligned replay branch starts reproducing.
+
 - Testing/review follow-up (2026-06-17 06:09 UTC):
   - Kept the slice narrow and moved off the now-closed archived-refresh family path to the ignored direct live-qmd broader query-shaped-corpus `expand:` trio on `fixtures/corpus-vsearch-query-shaped`.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`, `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` (multiple follow-up reruns), and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order -- --ignored --exact --nocapture` (multiple follow-up reruns).

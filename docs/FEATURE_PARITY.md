@@ -2,10 +2,23 @@
 
 This file tracks whether smart-query is at least on par with the original QMD project for the features that matter to the target stack.
 
+Parity here should be read through the current product stance:
+- migration-critical compatibility is about **same-or-better end results** and preserving the workflows that users/integrations actually rely on
+- parity is **not** defined as matching qmd internals, decimal-level scores, or exact ranking order when those do not materially affect the migration contract
+- when qmd behavior is noisy or unstable, a stable and higher-quality smart-query result is preferable to copying qmd's wobble
+
 Legend:
 - [x] runnable and evidenced in smart-query
-- [~] partially implemented or fixture-only
+- [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
+
+## Evidence gathered on 2026-06-17 08:22 UTC
+
+- Fresh 2026-06-17 08:22 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus no-rerank seam and asked one parity question only: does the lone replay-aligned smart-query rerun reproduce if we add three more live-qmd runs?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, then ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` three more times and summarized the full artifact set into `/tmp/sq-20260617T0822Z-direct-no-rerank-variability-summary.json`.
+- [~] No-rerank direct parity is still not safe to call stable. The 9-run summary now reads `qmd_default changed (4 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=4/9`, `qmd_replay_matches=3/9`, `smart_query_replay_matches=1/9`, `smart_query_replay_lex_only_matches=0/9`, and `smart_query_replay_vec_only_matches=0/9`.
+- [~] That sharper sample weakens the remaining smart-query-sensitivity suspicion rather than strengthening it: the fresh reruns added one more green default match (`1781684566925758127-174329`) and one more red qmd alpha-before-zeta drift artifact (`1781684515550268188-173314`), but they did not produce a second smart-query replay-aligned default.
+- [~] The direct broader query-shaped-corpus live-qmd seam therefore still looks mixed and qmd-unstable rather than like one contained smart-query no-rerank defect. Keep the trio ignored and keep this slice open, but do not retarget runtime from a `1/9` replay-alignment outlier.
 
 ## Evidence gathered on 2026-06-17 06:09 UTC
 

@@ -17,10 +17,10 @@
      - smart-query sensitivity,
      - or an interaction between both.
    - Prefer reruns plus artifact comparison over speculative code changes.
-   - Fresh 2026-06-17 07:48 UTC evidence tightened the read:
+   - Fresh 2026-06-17 08:22 UTC evidence tightened the read again:
      - candidate-limit direct variability summary over 5 runs = `qmd_default changed (3 variants)`, `smart-query default stable (1 variant)`, `exact_matches=2/5`, `qmd_replay_matches=1/5`, `smart_query_replay_matches=0/5`, `smart_query_replay_lex_only_matches=1/5`, `smart_query_replay_vec_only_matches=0/5`.
-     - no-rerank direct variability summary over 6 runs = `qmd_default changed (4 variants)`, `smart-query default stable (1 variant)`, `exact_matches=2/6`, `qmd_replay_matches=3/6`, `smart_query_replay_matches=1/6`, `smart_query_replay_lex_only_matches=0/6`, `smart_query_replay_vec_only_matches=0/6`.
-     - Result: qmd default drift is now the clearest repeated signal, but no-rerank still has one replay-aligned smart-query rerun worth keeping open before making a runtime call.
+     - no-rerank direct variability summary over 9 runs = `qmd_default changed (4 variants)`, `smart-query default stable (1 variant)`, `exact_matches=4/9`, `qmd_replay_matches=3/9`, `smart_query_replay_matches=1/9`, `smart_query_replay_lex_only_matches=0/9`, `smart_query_replay_vec_only_matches=0/9`.
+     - Result: qmd default drift is still the clearest repeated signal, and the lone replay-aligned smart-query no-rerank rerun now looks more like a non-repeating outlier than a safe runtime target.
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -31,7 +31,7 @@
 1. **Turn the direct seam into a reproducible call**
    - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts.
    - Re-run candidate-limit only if a new qmd/default or replay branch shape appears; current 5-run summary already points most strongly at qmd-side drift.
-   - Re-run no-rerank enough times to decide whether the one `smart_query_replay_matches_qmd_default` sample was an outlier or the narrowest actionable smart-query sensitivity clue.
+   - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 9-run summary leaves that signal at just `1/9`.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.
 
 2. **Keep the parity posture honest but not trapped by qmd imitation**
@@ -45,9 +45,10 @@
 
 ## LATER
 
-1. **Decide the product boundary more explicitly**
-   - Which qmd behaviors are migration-critical?
-   - Which are acceptable to replace with smarter or cleaner smart-query behavior?
+1. **Operationalize the product boundary**
+   - Migration-critical: preserve workflow-level compatibility, trustworthy result identity, path/line mapping, snippet grounding, and the CLI/output contract that real OpenMem/OpenClaw flows depend on.
+   - Explicitly allowed to diverge: internals, exact ranking order when qmd is noisy, decimal-level score parity, and legacy qmd quirks that do not matter to end results.
+   - Replacement bar: same-or-better end results with equal-or-better performance, not under-the-hood parity.
 
 2. **Finish open implementation choices**
    - lexical engine direction
@@ -66,7 +67,7 @@
 - **Current honest status:**
   - default = green and reproduced
   - candidate-limit = mixed / unstable; qmd default drift is the clearest repeated signal while smart-query default stayed fixed across the latest 5-run summary
-  - no-rerank = mixed / unstable; qmd default drift is again the clearest repeated signal, but one replay-aligned smart-query rerun still keeps a narrow sensitivity question open
+  - no-rerank = mixed / unstable; qmd default drift is again the clearest repeated signal, and the only replay-aligned smart-query rerun now remains a `1/9` outlier rather than a repeating clue
 - **Closed seam:** archived-refresh active-vs-carried-frozen family boundary
 - **Current priority:** explain instability first, then decide whether runtime changes are justified
 
