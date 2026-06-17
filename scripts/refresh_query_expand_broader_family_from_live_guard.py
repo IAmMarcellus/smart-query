@@ -146,6 +146,11 @@ def build_active_vs_frozen_replay_sensitivity_json_path(output_prefix: pathlib.P
     return prefix.parent / f"{prefix.name}-active-vs-frozen-replay-sensitivity.json"
 
 
+def build_direct_variability_summary_json_path(output_prefix: pathlib.Path) -> pathlib.Path:
+    prefix = output_prefix.expanduser()
+    return prefix.parent / f"{prefix.name}-direct-variability-summary.json"
+
+
 def resolve_existing_frozen_pair_report_json(
     report_payload: object,
     *,
@@ -6473,6 +6478,11 @@ def annotate_rebuilt_report(
             "live_guard_split_root_source": summary["split_root_source"],
             "live_guard_qmd_dist_root": summary["qmd_dist_root"],
             "live_guard_qmd_dist_root_source": summary["qmd_dist_root_source"],
+            "live_guard_refresh_archived_anchor_bundle": summary.get(
+                "refresh_archived_anchor_bundle"
+            ),
+            "live_guard_rerun_archived_helper": summary.get("rerun_archived_helper"),
+            "live_guard_smart_query_bin": summary.get("smart_query_bin"),
             "bundle_discovery_method": summary["bundle_discovery_method"],
             "bundle_discovery_candidate_count": summary["bundle_discovery_candidate_count"],
             "bundle_discovery_candidates": summary["bundle_discovery_candidates"],
@@ -10834,6 +10844,25 @@ def main() -> int:
         help="optional local qmd dist root to pass through to the rebuild helper",
     )
     parser.add_argument(
+        "--refresh-archived-anchor-bundle",
+        action="store_true",
+        help=(
+            "rerun the archived anchor bundle with the current smart-query binary before rebuilding the broader family/current-code reread reports"
+        ),
+    )
+    parser.add_argument(
+        "--rerun-archived-helper",
+        type=pathlib.Path,
+        default=pathlib.Path("scripts/rerun_archived_query_expand_split_bundle.py"),
+        help="path to the archived split-bundle rerun helper script",
+    )
+    parser.add_argument(
+        "--smart-query-bin",
+        type=pathlib.Path,
+        default=pathlib.Path("target/debug/smart-query"),
+        help="current smart-query binary to pass to the archived rerun helper",
+    )
+    parser.add_argument(
         "--frozen-pair-report-json",
         type=pathlib.Path,
         help=(
@@ -10848,6 +10877,14 @@ def main() -> int:
             "optional path for the compact active-vs-frozen replay-sensitivity artifact; "
             "defaults to <output_prefix>-active-vs-frozen-replay-sensitivity.json when "
             "--frozen-pair-report-json is provided"
+        ),
+    )
+    parser.add_argument(
+        "--direct-variability-summaries",
+        nargs="+",
+        help=(
+            "optional repeated direct live-qmd side-by-side summary.json paths or bundle dirs to classify "
+            "whether direct expand variability is qmd-side, smart-query-side, or shared"
         ),
     )
     parser.add_argument(
@@ -10936,6 +10973,12 @@ def main() -> int:
         raise ValueError(
             "--write-active-vs-frozen-replay-sensitivity-json requires --frozen-pair-report-json or prior-family metadata with frozen_pair_report_json"
         )
+    direct_variability_inputs = list(args.direct_variability_summaries or [])
+    direct_variability_summary_json = None
+    if direct_variability_inputs:
+        direct_variability_summary_json = build_direct_variability_summary_json_path(
+            output_prefix
+        ).resolve(strict=False)
     effective_test_name, test_name_source = resolve_test_name(
         args.test_name,
         prior_family_report=prior_family_report,
@@ -11129,8 +11172,15 @@ def main() -> int:
         if active_vs_frozen_replay_sensitivity_json is not None
         else None
     )
+    summary["direct_variability_inputs"] = direct_variability_inputs
+    summary["direct_variability_summary_json"] = (
+        str(direct_variability_summary_json) if direct_variability_summary_json is not None else None
+    )
     summary["qmd_dist_root"] = str(effective_qmd_dist_root) if effective_qmd_dist_root is not None else None
     summary["qmd_dist_root_source"] = qmd_dist_root_source
+    summary["refresh_archived_anchor_bundle"] = args.refresh_archived_anchor_bundle
+    summary["rerun_archived_helper"] = str(args.rerun_archived_helper.expanduser())
+    summary["smart_query_bin"] = str(args.smart_query_bin.expanduser())
     pair_json, family_json, current_code_reread_json = build_report_paths(output_prefix)
 
     if bundle_resolution_error is not None:
@@ -11164,6 +11214,12 @@ def main() -> int:
     ]
     if effective_qmd_dist_root is not None:
         rebuild_command.extend(["--qmd-dist-root", str(effective_qmd_dist_root)])
+    if args.refresh_archived_anchor_bundle:
+        rebuild_command.append("--refresh-archived-anchor-bundle")
+        rebuild_command.extend(
+            ["--rerun-archived-helper", str(args.rerun_archived_helper.expanduser())]
+        )
+        rebuild_command.extend(["--smart-query-bin", str(args.smart_query_bin.expanduser())])
 
     summary["rebuild_command"] = rebuild_command
     summary["pair_json"] = str(pair_json)
@@ -11203,6 +11259,28 @@ def main() -> int:
             active_vs_frozen_replay_sensitivity_json,
             summary["active_vs_frozen_replay_sensitivity"],
         )
+    if direct_variability_summary_json is not None:
+        direct_variability_command = [
+            sys.executable,
+            str(pathlib.Path(__file__).resolve().parent / "summarize_query_expand_direct_variability.py"),
+            *direct_variability_inputs,
+            "--json",
+            "--write-json",
+            str(direct_variability_summary_json),
+        ]
+        direct_variability_completed = run_command(direct_variability_command, capture_output=True)
+        if direct_variability_completed.returncode != 0:
+            raise subprocess.CalledProcessError(
+                direct_variability_completed.returncode,
+                direct_variability_command,
+                output=direct_variability_completed.stdout,
+                stderr=direct_variability_completed.stderr,
+            )
+        direct_variability_payload = json.loads(direct_variability_completed.stdout)
+        summary["direct_variability_command"] = direct_variability_command
+        summary["direct_variability_summary"] = direct_variability_payload
+        summary["direct_variability_status"] = direct_variability_payload.get("status")
+        summary["direct_variability_summary_text"] = direct_variability_payload.get("summary")
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     for report_path in (pair_json, family_json, current_code_reread_json):
@@ -11214,6 +11292,10 @@ def main() -> int:
     print(f"live_guard_stdout={stdout_path}")
     print(f"live_guard_stderr={stderr_path}")
     print(f"live_guard_summary={summary_path}")
+    if summary.get("direct_variability_summary_json") is not None:
+        print(f"direct_variability_summary_json={summary['direct_variability_summary_json']}")
+    if summary.get("direct_variability_status") is not None:
+        print(f"direct_variability_status={summary['direct_variability_status']}")
     print(
         "restored_prior_family_recovery_step_count="
         f"{summary['restored_prior_family_recovery_step_count']}"

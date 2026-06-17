@@ -358,6 +358,32 @@ def write_frozen_replay_sensitivity_pair_report(path: pathlib.Path) -> None:
     )
 
 
+def write_direct_variability_summary(
+    root: pathlib.Path,
+    bundle_label: str,
+    *,
+    label: str,
+    qmd_order: list[str],
+    smart_query_order: list[str],
+) -> pathlib.Path:
+    bundle_dir = root / bundle_label
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = bundle_dir / "summary.json"
+    summary_path.write_text(
+        json.dumps(
+            {
+                "label": label,
+                "qmd_order": [f"qmd://fixture/{name}" for name in qmd_order],
+                "smart_query_order": [f"qmd://fixture/{name}" for name in smart_query_order],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return summary_path
+
+
 class ExtractBundleLabelTests(unittest.TestCase):
     def test_extracts_latest_bundle_label_from_stdout_or_stderr(self) -> None:
         stdout = "replay-aware artifact bundle: /tmp/query-expand-side-by-side/111-old\n"
@@ -11573,6 +11599,202 @@ class MainFlowTests(unittest.TestCase):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 self.assertEqual(report["live_guard_qmd_dist_root"], str(qmd_dist_root.resolve()))
                 self.assertEqual(report["live_guard_qmd_dist_root_source"], "env:QMD_DIST_ROOT")
+
+    def test_main_passes_archived_anchor_refresh_flags_through_to_rebuild_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            rerun_helper = root / "rerun-helper.py"
+            rerun_helper.write_text("# stub\n", encoding="utf-8")
+            smart_query_bin = root / "smart-query"
+            smart_query_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            smart_query_bin.chmod(0o755)
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=101,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                call_index = run_side_effect.call_count
+                run_side_effect.call_count += 1
+                if call_index == 0:
+                    return live_guard
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            run_side_effect.call_count = 0
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                with mock.patch.dict(os.environ, {}, clear=True):
+                    argv = [
+                        "refresh",
+                        str(prior_family),
+                        str(output_prefix),
+                        "--rebuild-script",
+                        str(rebuild_script),
+                        "--refresh-archived-anchor-bundle",
+                        "--rerun-archived-helper",
+                        str(rerun_helper),
+                        "--smart-query-bin",
+                        str(smart_query_bin),
+                    ]
+                    with mock.patch.object(MODULE.sys, "argv", argv):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertTrue(summary["refresh_archived_anchor_bundle"])
+            self.assertEqual(summary["rerun_archived_helper"], str(rerun_helper))
+            self.assertEqual(summary["smart_query_bin"], str(smart_query_bin))
+            self.assertEqual(
+                summary["rebuild_command"][:11],
+                [
+                    MODULE.sys.executable,
+                    str(rebuild_script),
+                    "1778485829212727259-4064885",
+                    str(prior_family.resolve()),
+                    str(output_prefix),
+                    "--maintained-report-dir",
+                    str(MODULE.DEFAULT_MAINTAINED_REPORT_DIR.resolve()),
+                    "--split-root",
+                    str(MODULE.DEFAULT_SPLIT_ROOT.resolve()),
+                    "--selection-mode",
+                    MODULE.DEFAULT_SELECTION_MODE,
+                ],
+            )
+            self.assertEqual(
+                summary["rebuild_command"][-5:],
+                [
+                    "--refresh-archived-anchor-bundle",
+                    "--rerun-archived-helper",
+                    str(rerun_helper),
+                    "--smart-query-bin",
+                    str(smart_query_bin),
+                ],
+            )
+
+            for report_path in MODULE.build_report_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertTrue(report["live_guard_refresh_archived_anchor_bundle"])
+                self.assertEqual(report["live_guard_rerun_archived_helper"], str(rerun_helper))
+                self.assertEqual(report["live_guard_smart_query_bin"], str(smart_query_bin))
+
+    def test_main_writes_direct_variability_summary_when_inputs_are_provided(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            prior_family = root / "prior-family.json"
+            prior_family.write_text("{}", encoding="utf-8")
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+            run_a = write_direct_variability_summary(
+                root,
+                "run-a",
+                label="broader standalone expand candidate-limit",
+                qmd_order=["epsilon.md", "alpha.md"],
+                smart_query_order=["epsilon.md", "beta.md"],
+            )
+            run_b = write_direct_variability_summary(
+                root,
+                "run-b",
+                label="broader standalone expand candidate-limit",
+                qmd_order=["epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md"],
+            )
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+
+            def run_side_effect(*args, **kwargs):
+                argv = args[0]
+                if argv and argv[0] == "cargo":
+                    return live_guard
+                if argv and len(argv) > 1 and str(argv[1]).endswith("summarize_query_expand_direct_variability.py"):
+                    write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
+                    direct_payload = {
+                        "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                        "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2",
+                        "reports": [
+                            {"bundle_label": "run-a"},
+                            {"bundle_label": "run-b"},
+                        ],
+                    }
+                    write_json_target.parent.mkdir(parents=True, exist_ok=True)
+                    write_json_target.write_text(json.dumps(direct_payload) + "\n", encoding="utf-8")
+                    return subprocess.CompletedProcess(
+                        args=argv,
+                        returncode=0,
+                        stdout=json.dumps(direct_payload),
+                        stderr="",
+                    )
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            stdout_buffer = io.StringIO()
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                    "--direct-variability-summaries",
+                    str(run_a.parent),
+                    str(run_b.parent),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    with contextlib.redirect_stdout(stdout_buffer):
+                        exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            direct_variability_path = MODULE.build_direct_variability_summary_json_path(output_prefix)
+            payload = json.loads(direct_variability_path.read_text(encoding="utf-8"))
+
+            self.assertEqual(
+                summary["direct_variability_inputs"],
+                [str(run_a.parent), str(run_b.parent)],
+            )
+            self.assertEqual(
+                summary["direct_variability_summary_json"],
+                str(direct_variability_path),
+            )
+            self.assertEqual(
+                summary["direct_variability_status"],
+                "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+            )
+            self.assertEqual(
+                payload["status"],
+                "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+            )
+            self.assertEqual(summary["direct_variability_summary"], payload)
+            self.assertIn(
+                f"direct_variability_summary_json={direct_variability_path}",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                stdout_buffer.getvalue(),
+            )
 
     def test_main_propagates_discovered_bundle_metadata_into_rebuilt_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

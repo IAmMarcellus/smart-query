@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Summarize direct live-qmd query-expand variability across repeated side-by-side runs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+from typing import Any
+
+
+DEFAULT_SUMMARY_NAME = "summary.json"
+PRIMARY_ORDER_FIELDS = (
+    ("qmd_order", "qmd_order"),
+    ("smart_query_order", "smart_query_order"),
+)
+OPTIONAL_SEQUENCE_FIELDS = (
+    "qmd_replay_order",
+    "smart_query_replay_order",
+    "qmd_after_llm_cache_reset_order",
+    "smart_query_after_llm_cache_reset_order",
+    "qmd_expansion_prelude",
+    "smart_query_expansion_prelude",
+)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Compare repeated direct live-qmd side-by-side summary artifacts and classify whether "
+            "variability is qmd-side, smart-query-side, or shared."
+        )
+    )
+    parser.add_argument(
+        "summary_inputs",
+        nargs="+",
+        help="summary.json paths or side-by-side bundle directories that contain summary.json",
+    )
+    parser.add_argument("--json", action="store_true", help="Print JSON instead of human summary")
+    parser.add_argument("--write-json", help="Also write the JSON summary to this path")
+    return parser.parse_args()
+
+
+def read_json(path: pathlib.Path) -> Any:
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def write_json(path: pathlib.Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2)
+        handle.write("\n")
+
+
+def resolve_summary_path(raw_path: str) -> pathlib.Path:
+    candidate = pathlib.Path(raw_path).expanduser().resolve(strict=False)
+    if candidate.is_dir():
+        candidate = candidate / DEFAULT_SUMMARY_NAME
+    return candidate
+
+
+def normalize_sequence(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    normalized: list[str] = []
+    for item in value:
+        text = str(item)
+        if text.startswith("qmd://"):
+            text = pathlib.PurePosixPath(text).name
+        normalized.append(text)
+    return normalized
+
+
+def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
+    payload = read_json(summary_path)
+    if not isinstance(payload, dict):
+        raise ValueError(f"summary JSON was not an object: {summary_path}")
+
+    summary: dict[str, Any] = {
+        "summary_json": str(summary_path),
+        "bundle_label": summary_path.parent.name,
+        "label": payload.get("label"),
+    }
+    for output_key, payload_key in PRIMARY_ORDER_FIELDS:
+        summary[output_key] = normalize_sequence(payload.get(payload_key))
+    for field in OPTIONAL_SEQUENCE_FIELDS:
+        summary[field] = normalize_sequence(payload.get(field))
+    summary["default_exact_match"] = summary["qmd_order"] == summary["smart_query_order"]
+    return summary
+
+
+def unique_rows(reports: list[dict[str, Any]], field: str) -> list[list[str]]:
+    seen: set[tuple[str, ...]] = set()
+    rows: list[list[str]] = []
+    for report in reports:
+        row = list(report.get(field) or [])
+        key = tuple(row)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    return rows
+
+
+def relation(unique_count: int) -> str:
+    return "stable" if unique_count <= 1 else "changed"
+
+
+def classify_variability(reports: list[dict[str, Any]]) -> str:
+    qmd_variants = unique_rows(reports, "qmd_order")
+    smart_query_variants = unique_rows(reports, "smart_query_order")
+    exact_match_count = sum(1 for report in reports if report.get("default_exact_match"))
+
+    qmd_changed = len(qmd_variants) > 1
+    smart_query_changed = len(smart_query_variants) > 1
+
+    if not qmd_changed and not smart_query_changed:
+        if exact_match_count == len(reports):
+            return "stable_exact_match_across_runs"
+        return "stable_same_mismatch_across_runs"
+    if qmd_changed and not smart_query_changed:
+        if 0 < exact_match_count < len(reports):
+            return "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order"
+        return "qmd_order_changes_while_smart_query_stays_fixed"
+    if not qmd_changed and smart_query_changed:
+        if 0 < exact_match_count < len(reports):
+            return "smart_query_order_changes_flip_direct_parity_against_stable_qmd_order"
+        return "smart_query_order_changes_while_qmd_stays_fixed"
+    if 0 < exact_match_count < len(reports):
+        return "qmd_and_smart_query_order_changes_flip_direct_parity"
+    return "qmd_and_smart_query_order_changes"
+
+
+def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    if not reports:
+        raise ValueError("expected at least one report")
+
+    labels = sorted({str(report.get("label") or "") for report in reports})
+    qmd_variants = unique_rows(reports, "qmd_order")
+    smart_query_variants = unique_rows(reports, "smart_query_order")
+    qmd_replay_variants = unique_rows(reports, "qmd_replay_order")
+    smart_query_replay_variants = unique_rows(reports, "smart_query_replay_order")
+    qmd_after_reset_variants = unique_rows(reports, "qmd_after_llm_cache_reset_order")
+    qmd_prelude_variants = unique_rows(reports, "qmd_expansion_prelude")
+    exact_match_count = sum(1 for report in reports if report.get("default_exact_match"))
+
+    status = classify_variability(reports)
+    qmd_relation = relation(len(qmd_variants))
+    smart_query_relation = relation(len(smart_query_variants))
+
+    summary = {
+        "label_set": labels,
+        "run_count": len(reports),
+        "status": status,
+        "qmd_default_order_relation": qmd_relation,
+        "smart_query_default_order_relation": smart_query_relation,
+        "exact_match_count": exact_match_count,
+        "mismatch_count": len(reports) - exact_match_count,
+        "qmd_default_order_variants": qmd_variants,
+        "smart_query_default_order_variants": smart_query_variants,
+        "qmd_replay_order_variants": qmd_replay_variants,
+        "smart_query_replay_order_variants": smart_query_replay_variants,
+        "qmd_after_llm_cache_reset_order_variants": qmd_after_reset_variants,
+        "qmd_expansion_prelude_variants": qmd_prelude_variants,
+        "reports": reports,
+    }
+    summary["summary"] = (
+        f"status={status}; qmd_default={qmd_relation} ({len(qmd_variants)} variants); "
+        f"smart_query_default={smart_query_relation} ({len(smart_query_variants)} variants); "
+        f"exact_matches={exact_match_count}/{len(reports)}"
+    )
+    return summary
+
+
+def render_human_summary(summary: dict[str, Any]) -> str:
+    lines = [
+        f"status: {summary['status']}",
+        f"labels: {', '.join(summary.get('label_set') or []) or '<none>'}",
+        f"runs: {summary['run_count']}",
+        (
+            "default exact matches: "
+            f"{summary['exact_match_count']}/{summary['run_count']}"
+        ),
+        (
+            "qmd default variants: "
+            f"{len(summary.get('qmd_default_order_variants') or [])}"
+        ),
+        (
+            "smart-query default variants: "
+            f"{len(summary.get('smart_query_default_order_variants') or [])}"
+        ),
+    ]
+    for report in summary.get("reports") or []:
+        lines.append(
+            "- "
+            f"{report.get('bundle_label')}: match={report.get('default_exact_match')} "
+            f"qmd={','.join(report.get('qmd_order') or []) or '<none>'} "
+            f"smart-query={','.join(report.get('smart_query_order') or []) or '<none>'}"
+        )
+    lines.append(f"summary: {summary['summary']}")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    args = parse_args()
+    reports = [summarize_report(resolve_summary_path(raw_path)) for raw_path in args.summary_inputs]
+    summary = summarize_reports(reports)
+
+    if args.write_json:
+        write_json(pathlib.Path(args.write_json).expanduser().resolve(strict=False), summary)
+
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        print(render_human_summary(summary))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

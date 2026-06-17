@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import json
+import pathlib
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parents[1] / "scripts"
+import sys
+
+sys.path.insert(0, str(SCRIPT_DIR))
+import rebuild_query_expand_broader_family_reports as rebuild_reports
+
+
+class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
+    def test_create_split_root_overlay_replaces_only_requested_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            split_root = root / "split-root"
+            split_root.mkdir()
+            original_anchor = split_root / "anchor-123"
+            sibling_bundle = split_root / "sibling-456"
+            original_anchor.mkdir()
+            sibling_bundle.mkdir()
+            refreshed_anchor = root / "rerun" / "anchor-123"
+            refreshed_anchor.mkdir(parents=True)
+            overlay_root = root / "overlay"
+
+            effective_overlay = rebuild_reports.create_split_root_overlay(
+                split_root,
+                refreshed_anchor,
+                overlay_root,
+            )
+
+            replaced_link = effective_overlay / "anchor-123"
+            sibling_link = effective_overlay / "sibling-456"
+            self.assertTrue(replaced_link.is_symlink())
+            self.assertEqual(replaced_link.resolve(), refreshed_anchor.resolve())
+            self.assertTrue(sibling_link.is_symlink())
+            self.assertEqual(sibling_link.resolve(), sibling_bundle.resolve())
+
+    def test_main_refreshes_archived_anchor_bundle_before_rebuilding_family_reports(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            maintained_report_dir = root / "maintained"
+            maintained_report_dir.mkdir()
+            split_root = root / "split-root"
+            split_root.mkdir()
+            anchor_bundle = split_root / "anchor-123"
+            sibling_bundle = split_root / "sibling-456"
+            anchor_bundle.mkdir()
+            sibling_bundle.mkdir()
+            prior_family_report_json = root / "prior-family.json"
+            prior_family_report_json.write_text("{}\n", encoding="utf-8")
+            rerun_helper = root / "rerun-helper.py"
+            rerun_helper.write_text("# stub\n", encoding="utf-8")
+            smart_query_bin = root / "smart-query"
+            smart_query_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            smart_query_bin.chmod(0o755)
+            output_prefix = root / "artifacts" / "sq-refresh"
+            refreshed_bundle_dir, overlay_split_root = rebuild_reports.build_archived_refresh_paths(
+                output_prefix,
+                anchor_bundle.name,
+            )
+            compare_script = SCRIPT_DIR / "compare_query_expand_broader_artifacts.py"
+
+            commands: list[list[str]] = []
+
+            def fake_run_command(argv: list[str]) -> None:
+                commands.append(list(argv))
+                if argv[1] == str(rerun_helper.resolve()):
+                    refreshed_bundle_dir.mkdir(parents=True, exist_ok=True)
+                    return
+                write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
+                write_json_target.parent.mkdir(parents=True, exist_ok=True)
+                write_json_target.write_text(json.dumps({"status": "ok"}) + "\n", encoding="utf-8")
+
+            argv = [
+                "rebuild",
+                anchor_bundle.name,
+                str(prior_family_report_json),
+                str(output_prefix),
+                "--maintained-report-dir",
+                str(maintained_report_dir),
+                "--split-root",
+                str(split_root),
+                "--selection-mode",
+                "prefer-command-capture-compatible",
+                "--refresh-archived-anchor-bundle",
+                "--rerun-archived-helper",
+                str(rerun_helper),
+                "--smart-query-bin",
+                str(smart_query_bin),
+            ]
+
+            with mock.patch.object(rebuild_reports, "run_command", side_effect=fake_run_command):
+                with mock.patch.object(rebuild_reports.sys, "argv", argv):
+                    exit_code = rebuild_reports.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(len(commands), 4)
+            self.assertEqual(
+                commands[0],
+                [
+                    rebuild_reports.sys.executable,
+                    str(rerun_helper.resolve()),
+                    str(anchor_bundle.resolve()),
+                    "--output-bundle-dir",
+                    str(refreshed_bundle_dir),
+                    "--smart-query-bin",
+                    str(smart_query_bin.resolve()),
+                    "--force",
+                ],
+            )
+            self.assertTrue((overlay_split_root / anchor_bundle.name).is_symlink())
+            self.assertEqual(
+                (overlay_split_root / anchor_bundle.name).resolve(),
+                refreshed_bundle_dir.resolve(),
+            )
+            self.assertEqual(
+                commands[1],
+                [
+                    rebuild_reports.sys.executable,
+                    str(compare_script),
+                    "--json",
+                    "--write-json",
+                    str(output_prefix.parent / "sq-refresh-pair.json"),
+                    str(maintained_report_dir.resolve()),
+                    str(refreshed_bundle_dir.resolve()),
+                ],
+            )
+            self.assertEqual(commands[2][-1], str(overlay_split_root.resolve()))
+            self.assertEqual(commands[3][-1], str(overlay_split_root.resolve()))
+
+            expected_metadata = {
+                "archived_anchor_bundle_refresh_requested": True,
+                "archived_anchor_bundle_refresh_source_bundle_dir": str(anchor_bundle.resolve()),
+                "archived_anchor_bundle_refresh_output_bundle_dir": str(refreshed_bundle_dir.resolve()),
+                "archived_anchor_bundle_refresh_overlay_split_root": str(overlay_split_root.resolve()),
+                "archived_anchor_bundle_refresh_command": commands[0],
+            }
+            for report_path in rebuild_reports.build_output_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["status"], "ok")
+                self.assertEqual(
+                    {key: report[key] for key in expected_metadata},
+                    expected_metadata,
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
