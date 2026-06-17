@@ -17,6 +17,8 @@ PRIMARY_ORDER_FIELDS = (
 OPTIONAL_SEQUENCE_FIELDS = (
     "qmd_replay_order",
     "smart_query_replay_order",
+    "smart_query_replay_lex_only_order",
+    "smart_query_replay_vec_only_order",
     "qmd_after_llm_cache_reset_order",
     "smart_query_after_llm_cache_reset_order",
     "qmd_expansion_prelude",
@@ -132,6 +134,19 @@ def classify_variability(reports: list[dict[str, Any]]) -> str:
     return "qmd_and_smart_query_order_changes"
 
 
+def count_reference_matches(
+    reports: list[dict[str, Any]],
+    observed_field: str,
+    *,
+    reference_field: str = "qmd_order",
+) -> int:
+    return sum(
+        1
+        for report in reports
+        if list(report.get(observed_field) or []) == list(report.get(reference_field) or [])
+    )
+
+
 def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     if not reports:
         raise ValueError("expected at least one report")
@@ -141,6 +156,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     smart_query_variants = unique_rows(reports, "smart_query_order")
     qmd_replay_variants = unique_rows(reports, "qmd_replay_order")
     smart_query_replay_variants = unique_rows(reports, "smart_query_replay_order")
+    smart_query_replay_lex_only_variants = unique_rows(reports, "smart_query_replay_lex_only_order")
+    smart_query_replay_vec_only_variants = unique_rows(reports, "smart_query_replay_vec_only_order")
     qmd_after_reset_variants = unique_rows(reports, "qmd_after_llm_cache_reset_order")
     qmd_prelude_variants = unique_rows(reports, "qmd_expansion_prelude")
     exact_match_count = sum(1 for report in reports if report.get("default_exact_match"))
@@ -148,6 +165,19 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     status = classify_variability(reports)
     qmd_relation = relation(len(qmd_variants))
     smart_query_relation = relation(len(smart_query_variants))
+    qmd_replay_match_count = count_reference_matches(reports, "qmd_replay_order")
+    qmd_after_reset_match_count = count_reference_matches(
+        reports, "qmd_after_llm_cache_reset_order"
+    )
+    smart_query_replay_match_count = count_reference_matches(
+        reports, "smart_query_replay_order"
+    )
+    smart_query_replay_lex_only_match_count = count_reference_matches(
+        reports, "smart_query_replay_lex_only_order"
+    )
+    smart_query_replay_vec_only_match_count = count_reference_matches(
+        reports, "smart_query_replay_vec_only_order"
+    )
 
     summary = {
         "label_set": labels,
@@ -161,14 +191,24 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "smart_query_default_order_variants": smart_query_variants,
         "qmd_replay_order_variants": qmd_replay_variants,
         "smart_query_replay_order_variants": smart_query_replay_variants,
+        "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
+        "smart_query_replay_vec_only_order_variants": smart_query_replay_vec_only_variants,
         "qmd_after_llm_cache_reset_order_variants": qmd_after_reset_variants,
         "qmd_expansion_prelude_variants": qmd_prelude_variants,
+        "qmd_replay_matches_qmd_default_count": qmd_replay_match_count,
+        "qmd_after_llm_cache_reset_matches_qmd_default_count": qmd_after_reset_match_count,
+        "smart_query_replay_matches_qmd_default_count": smart_query_replay_match_count,
+        "smart_query_replay_lex_only_matches_qmd_default_count": smart_query_replay_lex_only_match_count,
+        "smart_query_replay_vec_only_matches_qmd_default_count": smart_query_replay_vec_only_match_count,
         "reports": reports,
     }
     summary["summary"] = (
         f"status={status}; qmd_default={qmd_relation} ({len(qmd_variants)} variants); "
         f"smart_query_default={smart_query_relation} ({len(smart_query_variants)} variants); "
-        f"exact_matches={exact_match_count}/{len(reports)}"
+        f"exact_matches={exact_match_count}/{len(reports)}; "
+        f"qmd_replay_matches={qmd_replay_match_count}/{len(reports)}; "
+        f"smart_query_replay_matches={smart_query_replay_match_count}/{len(reports)}; "
+        f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}"
     )
     return summary
 
@@ -189,6 +229,26 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         (
             "smart-query default variants: "
             f"{len(summary.get('smart_query_default_order_variants') or [])}"
+        ),
+        (
+            "qmd replay matches qmd default: "
+            f"{summary['qmd_replay_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
+            "qmd after-reset matches qmd default: "
+            f"{summary['qmd_after_llm_cache_reset_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
+            "smart-query replay matches qmd default: "
+            f"{summary['smart_query_replay_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
+            "smart-query replay lex-only matches qmd default: "
+            f"{summary['smart_query_replay_lex_only_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
+            "smart-query replay vec-only matches qmd default: "
+            f"{summary['smart_query_replay_vec_only_matches_qmd_default_count']}/{summary['run_count']}"
         ),
     ]
     for report in summary.get("reports") or []:

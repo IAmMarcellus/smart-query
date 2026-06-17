@@ -34,6 +34,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         smart_query_order: list[str],
         qmd_replay_order: list[str] | None = None,
         smart_query_replay_order: list[str] | None = None,
+        smart_query_replay_lex_only_order: list[str] | None = None,
+        smart_query_replay_vec_only_order: list[str] | None = None,
         qmd_after_reset_order: list[str] | None = None,
         qmd_prelude: list[str] | None = None,
     ) -> pathlib.Path:
@@ -46,6 +48,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             "qmd_replay_order": [f"qmd://fixture/{name}" for name in (qmd_replay_order or qmd_order)],
             "smart_query_replay_order": [
                 f"qmd://fixture/{name}" for name in (smart_query_replay_order or smart_query_order)
+            ],
+            "smart_query_replay_lex_only_order": [
+                f"qmd://fixture/{name}"
+                for name in (smart_query_replay_lex_only_order or smart_query_replay_order or smart_query_order)
+            ],
+            "smart_query_replay_vec_only_order": [
+                f"qmd://fixture/{name}"
+                for name in (smart_query_replay_vec_only_order or smart_query_replay_order or smart_query_order)
             ],
             "qmd_after_llm_cache_reset_order": [
                 f"qmd://fixture/{name}" for name in (qmd_after_reset_order or qmd_order)
@@ -65,6 +75,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_order": ["epsilon.md", "beta.md"],
                 "qmd_replay_order": ["epsilon.md", "zeta.md"],
                 "smart_query_replay_order": ["beta.md", "epsilon.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "alpha.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                 "qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval in data"],
                 "default_exact_match": False,
@@ -76,6 +88,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_order": ["epsilon.md", "beta.md"],
                 "qmd_replay_order": ["epsilon.md", "beta.md"],
                 "smart_query_replay_order": ["zeta.md", "beta.md"],
+                "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
                 "default_exact_match": True,
@@ -96,6 +110,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             summary["qmd_default_order_variants"],
             [["epsilon.md", "alpha.md"], ["epsilon.md", "beta.md"]],
         )
+        self.assertEqual(
+            summary["smart_query_replay_lex_only_order_variants"],
+            [["epsilon.md", "alpha.md"], ["zeta.md", "beta.md"]],
+        )
+        self.assertEqual(
+            summary["smart_query_replay_vec_only_matches_qmd_default_count"],
+            1,
+        )
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -114,6 +136,9 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 label="broader standalone expand no-rerank",
                 qmd_order=["zeta.md", "epsilon.md", "beta.md"],
                 smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["zeta.md", "epsilon.md", "beta.md"],
+                smart_query_replay_lex_only_order=["zeta.md", "beta.md", "epsilon.md"],
+                smart_query_replay_vec_only_order=["zeta.md", "epsilon.md", "beta.md"],
                 qmd_after_reset_order=["epsilon.md", "beta.md", "zeta.md"],
                 qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
             )
@@ -143,6 +168,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(written["status"], rendered["status"])
+            self.assertEqual(
+                written["smart_query_replay_matches_qmd_default_count"],
+                2,
+            )
+            self.assertEqual(
+                written["smart_query_replay_vec_only_order_variants"],
+                [["epsilon.md", "beta.md", "zeta.md"], ["zeta.md", "epsilon.md", "beta.md"]],
+            )
             self.assertEqual(
                 [report["bundle_label"] for report in written["reports"]],
                 ["run-a", "run-b"],
