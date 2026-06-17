@@ -4850,7 +4850,7 @@ fn query_typed_multi_term_broader_query_shaped_revealed_query_family_matches_liv
 }
 
 #[test]
-#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
+#[ignore = "live qmd broader expand order is currently unstable on this corpus; rerun explicitly before treating direct parity as green or unignoring this guard"]
 fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4908,7 +4908,7 @@ fn query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_
 }
 
 #[test]
-#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
+#[ignore = "live qmd broader expand order is currently unstable on this corpus; rerun explicitly before treating direct parity as green or unignoring this guard"]
 fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order()
 -> Result<(), String> {
     if !qmd_available() {
@@ -4970,7 +4970,7 @@ fn query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_liv
 }
 
 #[test]
-#[ignore = "live qmd broader expand parity is still open; this isolated harness now avoids cross-tool shared-state contamination while the runtime gap stays unresolved"]
+#[ignore = "live qmd broader expand order is currently unstable on this corpus; rerun explicitly before treating direct parity as green or unignoring this guard"]
 fn query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores()
 -> Result<(), String> {
     if !qmd_available() {

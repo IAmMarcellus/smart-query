@@ -7,6 +7,15 @@ Legend:
 - [~] partially implemented or fixture-only
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-17 06:09 UTC
+
+- Fresh 2026-06-17 06:09 UTC testing/review follow-through kept the slice narrow and moved to the still-open direct live-qmd broader query-shaped-corpus `expand:` seam after the archived-refresh family boundary closed.
+- [x] Focused verification stayed explicit and parity-backed: reran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_matches_live_qmd_order_and_hit_set -- --ignored --exact --nocapture`, `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order -- --ignored --exact --nocapture`, with follow-up reruns to see whether fresh green results reproduced before changing docs or `#[ignore]` state.
+- [x] Default direct live-qmd parity reproduced twice on this corpus. The latest checked artifact `target/probe-artifacts/query-expand-side-by-side/1781677246409377584-69936/summary.json` keeps qmd and smart-query aligned on `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`.
+- [~] Candidate-limit direct parity is not safe to call stable. Artifact `target/probe-artifacts/query-expand-side-by-side/1781676870940250505-65040/summary.json` captured qmd `epsilon.md, alpha.md` versus smart-query `epsilon.md, beta.md`, but later artifact `target/probe-artifacts/query-expand-side-by-side/1781677479599339546-73938/summary.json` captured both sides on `epsilon.md, beta.md`.
+- [~] No-rerank direct parity is also not safe to call stable and is currently red on the freshest evidence. Same-run artifacts moved from green `target/probe-artifacts/query-expand-side-by-side/1781676794654769929-63209/summary.json` to red `.../1781677288662467451-71061/summary.json` and `.../1781677340689619867-71877/summary.json`; smart-query stayed `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md` while qmd reordered the head as `epsilon.md, beta.md, alpha.md, zeta.md, ...` and later `zeta.md, epsilon.md, beta.md, ...`.
+- [~] This supersedes the older 2026-05-29 direct-slice note that called the trio fully green. Current evidence says the direct broader query-shaped-corpus live-qmd seam is mixed and unstable, so it is not safe to unignore the trio or describe the slice as closed.
+
 ## Evidence gathered on 2026-06-17 05:27 UTC
 
 - Fresh 2026-06-17 05:27 UTC testing/review follow-through kept the slice narrow on the archived-refresh broader-family parity boundary and asked one direct evidence question only: after rebuilding a fresh current family reference on today’s tree, do the refreshed archived active anchor and the previously carried archived frozen subset still support any current smart-query-vs-qmd replay gap on this path?
