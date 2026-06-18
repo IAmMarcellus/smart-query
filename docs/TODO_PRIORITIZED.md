@@ -44,6 +44,10 @@
     - the refreshed 10-run no-rerank summary at `/tmp/sq-20260618T0610Z-direct-no-rerank-variability-summary.json` now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=4/10`, `qmd_replay_matches=4/10`, `smart_query_replay_matches=1/10`, `smart_query_replay_lex_only_matches=0/10`, and `smart_query_replay_vec_only_matches=0/10`.
     - the keep-runtime-fixed posture held exactly where it mattered again: `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, `safe_to_call_slice_stable=false`, stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`, and `latest_run_discussion_value=widens_qmd_branch_family`.
     - Result: no-rerank still does not converge on one repeatable smart-query-side miss; the sample instead widened to a fifth qmd default head family (`zeta.md, epsilon.md, alpha.md, beta.md`) while smart-query default stayed fixed and the lone replay-aligned smart-query sample remained just `1/10`.
+  - Fresh 2026-06-18 06:16 UTC async-result follow-through resolved the detached failure ambiguity without changing runtime:
+    - the authoritative direct rerun summary at `/tmp/sq-20260618T0616Z-direct-no-rerank-variability-summary.json` now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=5/11`, `qmd_replay_matches=4/11`, `smart_query_replay_matches=1/11`, `smart_query_replay_lex_only_matches=0/11`, and `smart_query_replay_vec_only_matches=0/11`.
+    - the keep-runtime-fixed posture still held exactly where it mattered: `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, `safe_to_call_slice_stable=false`, stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`, and the authoritative newest-run read is now `latest_run_discussion_value=repeats_existing_exact_match_branch`.
+    - Result: the stale detached failure banner does not move the parity call; the direct rerun repeated the green default branch, while the lone replay-aligned smart-query sample still remains only `1/11`.
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -54,7 +58,7 @@
 1. **Turn the direct seam into a reproducible call**
    - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the stable-pool diagnosis, runtime-retarget posture, `safe_to_call_slice_stable`, `latest_run_effect`, `latest_run_discussion_value`, recommended-next-step field, and variant-frequency fields.
    - Re-run candidate-limit only if a genuinely new qmd/default or replay branch shape appears; the current 8-run summary already points most strongly at qmd-side drift, and its newest-run call should read as `widens_qmd_branch_family` rather than a repeatable smart-query-side miss.
-   - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 10-run summary leaves that signal at just `1/10`, and its newest-run call still reads `widens_qmd_branch_family` rather than a repeated smart-query-side miss.
+   - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 11-run summary leaves that signal at just `1/11`, and its authoritative newest-run call now reads `repeats_existing_exact_match_branch` rather than a repeated smart-query-side miss.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.
 
 2. **Keep the parity posture honest but not trapped by qmd imitation**
@@ -90,7 +94,7 @@
 - **Current honest status:**
   - default = green and reproduced
   - candidate-limit = mixed / unstable; qmd default drift is the clearest repeated signal while smart-query default stayed fixed across the latest 8-run summary
-  - no-rerank = mixed / unstable; qmd default drift is again the clearest repeated signal, the latest 10-run summary widened qmd to a fifth default-order family while smart-query default stayed fixed, and the only replay-aligned smart-query rerun still remains just a `1/10` outlier rather than a repeating clue
+  - no-rerank = mixed / unstable; qmd default drift is again the clearest repeated signal, the checked sample now spans 11 runs with smart-query default still fixed, and the only replay-aligned smart-query rerun still remains just a `1/11` outlier rather than a repeating clue
 - **Closed seam:** archived-refresh active-vs-carried-frozen family boundary
 - **Current priority:** explain instability first, then decide whether runtime changes are justified
 

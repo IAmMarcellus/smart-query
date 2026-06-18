@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 06:16 UTC
+
+- Fresh 2026-06-18 06:16 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus no-rerank seam and handled a stale async failure banner by rerunning the exact ignored test directly before updating parity memory.
+- [x] Focused verification stayed explicit and parity-backed: reran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` directly and summarized the checked artifact set into `/tmp/sq-20260618T0616Z-direct-no-rerank-variability-summary.json`, alongside the already-checked `python3 -m unittest tests.test_summarize_query_expand_direct_variability` and `revealed_typed_replay_query_filters_qmd_expand_steps` guard results from the same slice.
+- [~] No-rerank direct parity is still not safe to call stable. The 11-run summary now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=5/11`, `qmd_replay_matches=4/11`, `smart_query_replay_matches=1/11`, `smart_query_replay_lex_only_matches=0/11`, and `smart_query_replay_vec_only_matches=0/11`.
+- [~] That refreshed sample still argues for keeping smart-query runtime fixed: the summary keeps `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, `safe_to_call_slice_stable=false`, and stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`.
+- [~] The authoritative rerun softened the newest-run read but did not change the parity call. Fresh bundle `1781763447022688990-1261739` repeated the existing exact-match default branch (`latest_run_discussion_value=repeats_existing_exact_match_branch`) with qmd and smart-query both on `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, but the lone replay-aligned smart-query sample still remains only `1/11` and the broader no-rerank slice still does not reproduce as one stable smart-query-side defect. Keep the trio ignored and keep this slice open.
+
 ## Evidence gathered on 2026-06-18 06:10 UTC
 
 - Fresh 2026-06-18 06:10 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus no-rerank seam and asked one parity question only: does one more rerun repeat the lone replay-aligned smart-query sample, or does qmd widen its own branch family again while smart-query default stays fixed?

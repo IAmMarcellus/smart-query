@@ -2,6 +2,12 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-06-18 06:16 UTC):
+  - Stayed on the same direct live-qmd broader query-shaped-corpus no-rerank seam, treated the async `code 101` completion as potentially stale ordering noise, and re-ran the exact ignored test directly before changing any parity memory.
+  - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` and used fresh bundle `1781763447022688990-1261739` as the authoritative newest sample.
+  - Results: `/tmp/sq-20260618T0616Z-direct-no-rerank-variability-summary.json` now expands the no-rerank variability sample to 11 runs and reports `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=5/11`, `qmd_replay_matches=4/11`, `smart_query_replay_matches=1/11`, `smart_query_replay_lex_only_matches=0/11`, `smart_query_replay_vec_only_matches=0/11`, `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `safe_to_call_slice_stable=false`, and `latest_run_discussion_value=repeats_existing_exact_match_branch`; the authoritative rerun repeated green default parity on `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`.
+  - Conclusion: the detached failure banner does not move the parity call. No-rerank still does not reproduce as one stable smart-query defect, so keep the direct trio ignored and keep runtime fixed.
+
 - Testing/review follow-up (2026-06-18 06:10 UTC):
   - Kept the slice narrow on the direct live-qmd broader query-shaped-corpus no-rerank seam and re-asked only whether the lone earlier smart-query replay-aligned sample would repeat.
   - Re-ran `python3 -m unittest tests.test_summarize_query_expand_direct_variability` (`OK`), `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` (fresh bundle `1781763136585479729-1257362`).
