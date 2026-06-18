@@ -11733,6 +11733,7 @@ class MainFlowTests(unittest.TestCase):
                         "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
                         "runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
                         "runtime_retarget_justified": False,
+                        "safe_to_call_slice_stable": False,
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2",
                         "reports": [
@@ -11790,6 +11791,7 @@ class MainFlowTests(unittest.TestCase):
                 "qmd_default_instability_keep_runtime_fixed",
             )
             self.assertFalse(summary["direct_variability_runtime_retarget_justified"])
+            self.assertFalse(summary["direct_variability_safe_to_call_slice_stable"])
             self.assertIn(
                 "genuinely new qmd branch shape appears",
                 summary["direct_variability_recommended_next_step"],
@@ -11809,6 +11811,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_safe_to_call_slice_stable=False",
                 stdout_buffer.getvalue(),
             )
 

@@ -918,21 +918,21 @@
 
 ## Current focus
 
-- Keep `/tmp/sq-20260513T0433Z-candidate-limit-live-refresh-family.json` authoritative and keep bundle `1778861423839549523-1450207` plus `/tmp/sq-20260515T1608Z-candidate-limit-live-refresh-next57-{pair,family,family-current-code-reread}.json` as the newest checked comparable local read.
-- Treat `/tmp/sq-20260529T1019Z-candidate-limit-live-refresh-next122-live-guard-summary.json` plus its companion first-manual checkpoint JSON as the newest direct blocked-root authority handoff toward the missing `/tmp/sq-20260511T1354Z-live-refresh-family.json` root.
-- Keep compare/helper work scoped to evidence surfaces that directly protect this broader `expand:` blocked-root handoff read; do not spend the lane on polish-only cleanup while the checked-family parity seam is still open.
-- Preserve the adjacent green retrieval/test lanes, carry forward that live authority data now exercises `mixed_source_command_handoff`, and keep smart-query runtime fixed until a mismatch survives across the checked qmd default / replay / reset family.
+- Done (2026-06-18 04:51 UTC): stayed on the ignored direct live-qmd broader query-shaped `expand:` seam, kept smart-query runtime fixed, and closed one more downstream evidence gap instead of retargeting runtime.
+- Done: updated `scripts/refresh_query_expand_broader_family_from_live_guard.py` so recorded direct-variability summaries now also preserve `direct_variability_safe_to_call_slice_stable` and mirror that flag to stdout beside the existing runtime-posture line.
+- Done: extended `tests/test_refresh_query_expand_broader_family_from_live_guard.py` to lock the saved summary field plus the stdout rendering, then re-ran `python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_writes_direct_variability_summary_when_inputs_are_provided`, `python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py -k 'writes_direct_variability_summary_when_inputs_are_provided'`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`Ran 1 test`, `OK`; `1 passed, 141 deselected`; `1 passed`).
+- Current reality: the broader direct trio stays gated under `#[ignore]`. Default direct parity has reproduced green, but candidate-limit and no-rerank remain mixed; the checked summaries still point at qmd default drift first, not a repeatable smart-query-only mismatch.
+- Current decision posture: keep using the direct-variability summaries first. Candidate-limit still reads as `qmd_variants_escape_stable_smart_query_default_pool`; the covered no-rerank slice still reads as `qmd_variants_rotate_within_stable_smart_query_default_pool`; both still land on `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`.
 
 ## Blocked / watch
 
 - No hard toolchain blocker is active.
-- Runtime retarget remains intentionally blocked by checked-family evidence: `/tmp/sq-20260515T1608Z-candidate-limit-live-refresh-next57-family.json` still hardens to `contract_changed` / `blocked_on_contract_change`, while the 04:33 checked family still carries runtime-only `default_order + replay_order + after_reset_order + query_two + later_query_drift`.
-- Missing-root continuity remains the active practical blocker: next122 still bottoms out on absent `/tmp/sq-20260511T1354Z-live-refresh-family.json`, and the first-manual checkpoint now makes that stop explicit as a 51-command `manual_choice_required` handoff with `target_report_json_exists=false`.
-- Live broader qmd reruns are still the expensive step, so focused helper/compare slices remain the preferred iteration path unless missing-root continuity or the unchecked mixed-source live branch actually changes.
-- The active watch item is now whether live authority keeps `mixed_source_command_handoff` on future blocked-root refreshes, while recovery-progress-side mixed-source live variants and the ignored broader live-qmd `expand:` order/hit-set tests remain unchecked.
+- Runtime retarget remains intentionally blocked by checked direct-family evidence: neither candidate-limit nor no-rerank has produced one stable smart-query-side mismatch family that survives across the checked qmd default / replay / reset family.
+- `safe_to_call_slice_stable` remains effectively false on the covered mixed direct slices, so they are still not safe evidence for unignoring the trio or for retargeting runtime.
+- Live broader qmd reruns are still the expensive step, so focused artifact comparison plus summary replay remains the preferred iteration path unless a genuinely new qmd branch shape or a repeating smart-query-side mismatch family appears.
 - The runnable implementation is still narrower than qmd overall: no persistent postings index, no broad vector backend/model parity, no reranker-backed hybrid retrieval, and no qmd-like CLI `bench` surface even though the in-repo Criterion harness exists.
 - Benchmark watch items remain noisy rather than confirmed regressions. Use `make bench-watch` before treating them as tuning priorities.
 
 ## Next useful milestone
 
-Keep `/tmp/sq-20260529T1019Z-candidate-limit-live-refresh-next122-live-guard-summary.json` plus its companion first-manual checkpoint JSON as the active blocked-root authority pair, preserve the verified mixed-source/manual-choice handoff contract in script/tests, and only spend another live rerun once missing-root continuity toward `/tmp/sq-20260511T1354Z-live-refresh-family.json` or the unchecked mixed-source live branch actually changes. Only if that authority state moves should any narrower-target freeze or runtime conversation advance.
+Keep the direct broader `expand:` trio ignored, reuse the enriched direct-variability summaries before any new live rerun, and only spend another candidate-limit or no-rerank rerun if a genuinely new qmd branch/order family appears or one stable smart-query-side mismatch family starts repeating. Only if that checked evidence moves should any runtime-retarget conversation reopen.

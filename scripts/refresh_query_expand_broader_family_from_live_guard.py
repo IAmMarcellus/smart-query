@@ -11286,6 +11286,9 @@ def main() -> int:
         summary["direct_variability_runtime_retarget_justified"] = direct_variability_payload.get(
             "runtime_retarget_justified"
         )
+        summary["direct_variability_safe_to_call_slice_stable"] = direct_variability_payload.get(
+            "safe_to_call_slice_stable"
+        )
         summary["direct_variability_recommended_next_step"] = direct_variability_payload.get(
             "recommended_next_step"
         )
@@ -11309,6 +11312,11 @@ def main() -> int:
         print(
             "direct_variability_runtime_retarget_posture="
             f"{summary['direct_variability_runtime_retarget_posture']}"
+        )
+    if summary.get("direct_variability_safe_to_call_slice_stable") is not None:
+        print(
+            "direct_variability_safe_to_call_slice_stable="
+            f"{summary['direct_variability_safe_to_call_slice_stable']}"
         )
     print(
         "restored_prior_family_recovery_step_count="
