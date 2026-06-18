@@ -711,6 +711,103 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "widens_qmd_branch_family",
             )
 
+    def test_main_saved_direct_variability_summary_renders_human_latest_run_witnesses(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_newer = self.write_summary(
+                root,
+                "1781763447022688990-1261739",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_lex_only_order=["zeta.md", "beta.md", "epsilon.md"],
+                smart_query_replay_vec_only_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_after_reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_after_reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            run_older = self.write_summary(
+                root,
+                "1781763136585479729-1257362",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_replay_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_lex_only_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_after_reset_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_after_reset_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
+            )
+            embedded_newer = MODULE.summarize_report(run_newer)
+            embedded_older = MODULE.summarize_report(run_older)
+            embedded_newer.pop("summary_json", None)
+            embedded_older.pop("summary_json", None)
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [embedded_newer, embedded_older],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = stdout.getvalue()
+            self.assertIn("report ordering strategy: bundle_label_sequence_ascending", rendered)
+            self.assertIn(
+                "latest run bundle: 1781763447022688990-1261739 / match=True",
+                rendered,
+            )
+            self.assertIn(
+                "latest run qmd default order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run qmd replay order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run qmd after-reset order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run smart-query replay order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run smart-query after-reset order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run match-vs-qmd-default witnesses: qmd_replay=True / increases count=True",
+                rendered,
+            )
+            self.assertIn(
+                "smart_query_after_reset=True / increases count=True",
+                rendered,
+            )
+            self.assertIn(
+                'latest run qmd expansion prelude: ["expand: retrieval", "lex: definition of retrieval"]',
+                rendered,
+            )
+
     def test_main_dedupes_overlapping_saved_summary_and_raw_bundle_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
