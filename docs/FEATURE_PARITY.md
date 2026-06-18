@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 05:02 UTC
+
+- Fresh 2026-06-18 05:02 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one parity question only: does another rerun reproduce one stable smart-query-side miss, or does qmd keep moving its own head family while smart-query default stays fixed?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, then ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order -- --ignored --exact --nocapture` and summarized the checked artifact set into `/tmp/sq-20260618T0502Z-direct-candidate-limit-variability-summary.json`.
+- [~] Candidate-limit direct parity is still not safe to call stable. The 8-run summary now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=3/8`, `qmd_replay_matches=3/8`, `smart_query_replay_matches=0/8`, `smart_query_replay_lex_only_matches=1/8`, and `smart_query_replay_vec_only_matches=1/8`.
+- [~] That expanded sample strengthens the keep-runtime-fixed call rather than weakening it: the summary still lands on `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, keeps `runtime_retarget_justified=false`, and still marks `safe_to_call_slice_stable=false`.
+- [~] The direct broader query-shaped-corpus live-qmd seam therefore still looks mixed and qmd-unstable rather than like one contained candidate-limit defect. Fresh evidence widened qmd's own default head family to five variants by adding `epsilon.md, zeta.md`, while smart-query default still stayed fixed at `epsilon.md, beta.md`, so the trio should remain ignored and this slice should remain open.
+
 ## Evidence gathered on 2026-06-17 10:45 UTC
 
 - Fresh 2026-06-17 10:45 UTC builder follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus seam and turned the sharper diagnosis into a reproducible runtime-posture call instead of widening into another host-local rerun.

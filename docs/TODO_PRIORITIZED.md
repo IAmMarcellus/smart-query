@@ -5,7 +5,7 @@
 1. **Keep the direct live-qmd broader `expand:` trio gated**
    - Leave these tests under `#[ignore]` for now.
    - Do not restore the older “all green” claim.
-   - Working reality on 2026-06-17:
+   - Working reality on 2026-06-18:
      - [x] Default direct parity reproduced green twice.
      - [ ] Candidate-limit parity is stable.
      - [ ] No-rerank parity is stable.
@@ -32,6 +32,10 @@
   - Fresh 2026-06-18 04:51 UTC helper follow-through closed one more downstream carry gap without changing runtime:
     - `scripts/refresh_query_expand_broader_family_from_live_guard.py` now also preserves `direct_variability_safe_to_call_slice_stable` when it records a direct-variability summary and mirrors that flag to stdout beside the existing runtime-posture line.
     - Result: downstream refresh summaries can now tell, without reopening nested JSON, whether a covered direct slice is still too unstable to use as a runtime-retarget call.
+  - Fresh 2026-06-18 05:02 UTC candidate-limit follow-through tightened the direct read again without changing runtime:
+    - the refreshed 8-run candidate-limit summary at `/tmp/sq-20260618T0502Z-direct-candidate-limit-variability-summary.json` now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=3/8`, `qmd_replay_matches=3/8`, `smart_query_replay_matches=0/8`, `smart_query_replay_lex_only_matches=1/8`, and `smart_query_replay_vec_only_matches=1/8`.
+    - the keep-runtime-fixed posture held exactly where it mattered: `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, and `safe_to_call_slice_stable=false`.
+    - Result: candidate-limit still does not converge on one stable smart-query-side miss; the sample instead widened to a fifth qmd-only default head family (`epsilon.md, zeta.md`) while smart-query default stayed fixed at `epsilon.md, beta.md`.
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -41,7 +45,7 @@
 
 1. **Turn the direct seam into a reproducible call**
    - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the stable-pool diagnosis, runtime-retarget posture, `safe_to_call_slice_stable`, recommended-next-step field, and variant-frequency fields.
-   - Re-run candidate-limit only if a new qmd/default or replay branch shape appears; current 6-run summary already points most strongly at qmd-side drift.
+   - Re-run candidate-limit only if a genuinely new qmd/default or replay branch shape appears; the current 8-run summary already points most strongly at qmd-side drift.
    - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 9-run summary leaves that signal at just `1/9`.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.
 
@@ -77,7 +81,7 @@
 - **Current active seam:** direct live-qmd broader query-shaped `expand:` instability
 - **Current honest status:**
   - default = green and reproduced
-  - candidate-limit = mixed / unstable; qmd default drift is the clearest repeated signal while smart-query default stayed fixed across the latest 6-run summary
+  - candidate-limit = mixed / unstable; qmd default drift is the clearest repeated signal while smart-query default stayed fixed across the latest 8-run summary
   - no-rerank = mixed / unstable; qmd default drift is again the clearest repeated signal, and the only replay-aligned smart-query rerun now remains a `1/9` outlier rather than a repeating clue
 - **Closed seam:** archived-refresh active-vs-carried-frozen family boundary
 - **Current priority:** explain instability first, then decide whether runtime changes are justified
