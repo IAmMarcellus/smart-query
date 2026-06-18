@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import pathlib
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parents[1] / "scripts"
@@ -39,6 +41,144 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
             self.assertEqual(replaced_link.resolve(), refreshed_anchor.resolve())
             self.assertTrue(sibling_link.is_symlink())
             self.assertEqual(sibling_link.resolve(), sibling_bundle.resolve())
+
+    def test_main_carries_prior_family_direct_variability_metadata_into_rebuilt_reports_and_stdout(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            maintained_report_dir = root / "maintained"
+            maintained_report_dir.mkdir()
+            split_root = root / "split-root"
+            split_root.mkdir()
+            anchor_bundle = split_root / "anchor-123"
+            anchor_bundle.mkdir()
+            prior_family_report_json = root / "prior-family.json"
+            prior_family_report_json.write_text(
+                json.dumps(
+                    {
+                        "direct_variability_status": "qmd_default_instability_keep_runtime_fixed",
+                        "direct_variability_inputs_source": "prior_family_report.direct_variability_summary_json",
+                        "direct_variability_summary_json": "/tmp/direct-summary.json",
+                        "direct_variability_command": [
+                            "python3",
+                            "scripts/summarize_query_expand_direct_variability.py",
+                            "/tmp/direct-summary.json",
+                            "--json",
+                        ],
+                        "direct_variability_report_source_kinds": ["saved_summary_json"],
+                        "direct_variability_report_source_kind_counts": {"saved_summary_json": 1},
+                        "direct_variability_saved_summary_inputs": ["/tmp/direct-summary.json"],
+                        "direct_variability_saved_summary_input_count": 1,
+                        "direct_variability_latest_run_report_source_kind": "saved_summary_json",
+                        "direct_variability_latest_run_source_summary_input": "/tmp/direct-summary.json",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            def fake_run_command(argv: list[str]) -> None:
+                write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
+                write_json_target.parent.mkdir(parents=True, exist_ok=True)
+                write_json_target.write_text(json.dumps({"status": "ok"}) + "\n", encoding="utf-8")
+
+            argv = [
+                "rebuild",
+                anchor_bundle.name,
+                str(prior_family_report_json),
+                str(output_prefix),
+                "--maintained-report-dir",
+                str(maintained_report_dir),
+                "--split-root",
+                str(split_root),
+            ]
+
+            stdout = io.StringIO()
+            with mock.patch.object(rebuild_reports, "run_command", side_effect=fake_run_command):
+                with mock.patch.object(rebuild_reports.sys, "argv", argv):
+                    with redirect_stdout(stdout):
+                        exit_code = rebuild_reports.main()
+
+            self.assertEqual(exit_code, 0)
+            for report_path in rebuild_reports.build_output_paths(output_prefix):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["status"], "ok")
+                self.assertEqual(
+                    report["direct_variability_inputs_source"],
+                    "prior_family_report.direct_variability_summary_json",
+                )
+                self.assertEqual(
+                    report["direct_variability_summary_json"],
+                    "/tmp/direct-summary.json",
+                )
+                self.assertEqual(
+                    report["direct_variability_command"],
+                    [
+                        "python3",
+                        "scripts/summarize_query_expand_direct_variability.py",
+                        "/tmp/direct-summary.json",
+                        "--json",
+                    ],
+                )
+                self.assertEqual(
+                    report["direct_variability_report_source_kinds"],
+                    ["saved_summary_json"],
+                )
+                self.assertEqual(
+                    report["direct_variability_report_source_kind_counts"],
+                    {"saved_summary_json": 1},
+                )
+                self.assertEqual(
+                    report["direct_variability_saved_summary_inputs"],
+                    ["/tmp/direct-summary.json"],
+                )
+                self.assertEqual(report["direct_variability_saved_summary_input_count"], 1)
+                self.assertEqual(
+                    report["direct_variability_latest_run_report_source_kind"],
+                    "saved_summary_json",
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_source_summary_input"],
+                    "/tmp/direct-summary.json",
+                )
+                self.assertEqual(
+                    report["direct_variability_status"],
+                    "qmd_default_instability_keep_runtime_fixed",
+                )
+
+            stdout_text = stdout.getvalue()
+            self.assertIn(
+                "direct_variability_inputs_source=prior_family_report.direct_variability_summary_json",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_summary_json=/tmp/direct-summary.json",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_command=["python3", "scripts/summarize_query_expand_direct_variability.py", "/tmp/direct-summary.json", "--json"]',
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_report_source_kinds=saved_summary_json",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_report_source_kind_counts={"saved_summary_json": 1}',
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_saved_summary_input_count=1",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_saved_summary_inputs=["/tmp/direct-summary.json"]',
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_report_source=saved_summary_json via /tmp/direct-summary.json",
+                stdout_text,
+            )
 
     def test_main_refreshes_archived_anchor_bundle_before_rebuilding_family_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

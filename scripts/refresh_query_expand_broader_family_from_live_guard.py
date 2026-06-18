@@ -11908,8 +11908,15 @@ def main() -> int:
     print(f"live_guard_stdout={stdout_path}")
     print(f"live_guard_stderr={stderr_path}")
     print(f"live_guard_summary={summary_path}")
+    if summary.get("direct_variability_inputs_source") is not None:
+        print(f"direct_variability_inputs_source={summary['direct_variability_inputs_source']}")
     if summary.get("direct_variability_summary_json") is not None:
         print(f"direct_variability_summary_json={summary['direct_variability_summary_json']}")
+    if summary.get("direct_variability_command") is not None:
+        print(
+            "direct_variability_command="
+            f"{json.dumps(summary['direct_variability_command'], ensure_ascii=False)}"
+        )
     if summary.get("direct_variability_label_set") is not None:
         print(
             "direct_variability_label_set="

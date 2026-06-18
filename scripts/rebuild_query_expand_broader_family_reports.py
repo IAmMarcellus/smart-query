@@ -145,16 +145,88 @@ def prepare_archived_anchor_bundle_refresh(
     return effective_bundle_dir, effective_split_root, metadata
 
 
+def load_direct_variability_metadata(prior_family_report_json: pathlib.Path) -> dict[str, Any]:
+    payload = json.loads(prior_family_report_json.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"expected JSON object in {prior_family_report_json}")
+    return {
+        key: value
+        for key, value in payload.items()
+        if key.startswith("direct_variability_")
+    }
+
+
 def annotate_rebuilt_reports(
     report_paths: Sequence[pathlib.Path],
     metadata: dict[str, Any],
+    *,
+    overwrite: bool = True,
 ) -> None:
     for report_path in report_paths:
         payload = json.loads(report_path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError(f"expected JSON object in {report_path}")
-        payload.update(metadata)
+        if overwrite:
+            payload.update(metadata)
+        else:
+            for key, value in metadata.items():
+                if key not in payload:
+                    payload[key] = value
         report_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+
+def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
+    if metadata.get("direct_variability_inputs_source") is not None:
+        print(
+            "direct_variability_inputs_source="
+            f"{metadata['direct_variability_inputs_source']}"
+        )
+    if metadata.get("direct_variability_summary_json") is not None:
+        print(
+            "direct_variability_summary_json="
+            f"{metadata['direct_variability_summary_json']}"
+        )
+    if metadata.get("direct_variability_command") is not None:
+        print(
+            "direct_variability_command="
+            f"{json.dumps(metadata['direct_variability_command'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_report_source_kinds") is not None:
+        print(
+            "direct_variability_report_source_kinds="
+            f"{','.join(metadata['direct_variability_report_source_kinds'])}"
+        )
+    if metadata.get("direct_variability_report_source_kind_counts") is not None:
+        print(
+            "direct_variability_report_source_kind_counts="
+            f"{json.dumps(metadata['direct_variability_report_source_kind_counts'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_saved_summary_input_count") is not None:
+        print(
+            "direct_variability_saved_summary_input_count="
+            f"{metadata['direct_variability_saved_summary_input_count']}"
+        )
+    if metadata.get("direct_variability_saved_summary_inputs"):
+        print(
+            "direct_variability_saved_summary_inputs="
+            f"{json.dumps(metadata['direct_variability_saved_summary_inputs'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_latest_run_report_source_kind") is not None:
+        latest_run_report_source = str(
+            metadata["direct_variability_latest_run_report_source_kind"]
+        )
+        latest_run_source_summary_input = metadata.get(
+            "direct_variability_latest_run_source_summary_input"
+        )
+        if latest_run_source_summary_input:
+            latest_run_report_source = (
+                f"{latest_run_report_source} via {latest_run_source_summary_input}"
+            )
+        print(
+            "direct_variability_latest_run_report_source="
+            f"{latest_run_report_source}"
+        )
 
 
 def main() -> int:
@@ -257,6 +329,7 @@ def main() -> int:
 
     effective_bundle_dir = bundle_dir
     effective_split_root = split_root
+    direct_variability_metadata = load_direct_variability_metadata(prior_family_report_json)
     archived_refresh_metadata: dict[str, Any] = {
         "archived_anchor_bundle_refresh_requested": False,
     }
@@ -320,14 +393,21 @@ def main() -> int:
         ]
     )
 
+    report_paths = (pair_json, family_json, reread_json)
     annotate_rebuilt_reports(
-        (pair_json, family_json, reread_json),
+        report_paths,
+        direct_variability_metadata,
+        overwrite=False,
+    )
+    annotate_rebuilt_reports(
+        report_paths,
         archived_refresh_metadata,
     )
 
     print(f"pair_json={pair_json}")
     print(f"family_json={family_json}")
     print(f"current_code_reread_json={reread_json}")
+    print_direct_variability_provenance(direct_variability_metadata)
     for key, value in archived_refresh_metadata.items():
         print(f"{key}={value}")
     return 0
