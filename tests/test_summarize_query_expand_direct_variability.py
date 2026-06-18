@@ -37,6 +37,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         smart_query_replay_lex_only_order: list[str] | None = None,
         smart_query_replay_vec_only_order: list[str] | None = None,
         qmd_after_reset_order: list[str] | None = None,
+        smart_query_after_reset_order: list[str] | None = None,
         qmd_prelude: list[str] | None = None,
     ) -> pathlib.Path:
         bundle_dir = root / bundle_label
@@ -60,6 +61,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             "qmd_after_llm_cache_reset_order": [
                 f"qmd://fixture/{name}" for name in (qmd_after_reset_order or qmd_order)
             ],
+            "smart_query_after_llm_cache_reset_order": [
+                f"qmd://fixture/{name}"
+                for name in (
+                    smart_query_after_reset_order
+                    or smart_query_replay_order
+                    or smart_query_order
+                )
+            ],
             "qmd_expansion_prelude": qmd_prelude or ["expand: retrieval"],
         }
         summary_path = bundle_dir / "summary.json"
@@ -78,6 +87,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["epsilon.md", "alpha.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                 "qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval in data"],
                 "default_exact_match": False,
             },
@@ -91,6 +101,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
                 "default_exact_match": True,
             },
@@ -185,22 +196,26 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
                 "qmd_replay_variant_seen_before_latest_run": False,
                 "qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
+                "smart_query_after_llm_cache_reset_variant_seen_before_latest_run": True,
                 "smart_query_replay_variant_seen_before_latest_run": False,
                 "smart_query_replay_lex_only_variant_seen_before_latest_run": False,
                 "smart_query_replay_vec_only_variant_seen_before_latest_run": True,
                 "qmd_replay_matches_qmd_default": True,
                 "qmd_after_llm_cache_reset_matches_qmd_default": True,
+                "smart_query_after_llm_cache_reset_matches_qmd_default": True,
                 "smart_query_replay_matches_qmd_default": False,
                 "smart_query_replay_lex_only_matches_qmd_default": False,
                 "smart_query_replay_vec_only_matches_qmd_default": True,
                 "qmd_replay_match_increases_qmd_default_count": True,
                 "qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                "smart_query_after_llm_cache_reset_match_increases_qmd_default_count": True,
                 "smart_query_replay_match_increases_qmd_default_count": False,
                 "smart_query_replay_lex_only_match_increases_qmd_default_count": False,
                 "smart_query_replay_vec_only_match_increases_qmd_default_count": True,
@@ -220,6 +235,12 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertTrue(
             summary["latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count"]
         )
+        self.assertTrue(summary["latest_run_smart_query_after_llm_cache_reset_matches_qmd_default"])
+        self.assertTrue(
+            summary[
+                "latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count"
+            ]
+        )
         self.assertFalse(summary["latest_run_smart_query_replay_matches_qmd_default"])
         self.assertFalse(
             summary["latest_run_smart_query_replay_match_increases_qmd_default_count"]
@@ -238,6 +259,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertFalse(summary["latest_run_qmd_replay_variant_seen_before_latest_run"])
         self.assertFalse(
             summary["latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"]
+        )
+        self.assertTrue(
+            summary[
+                "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
+            ]
         )
         self.assertFalse(summary["latest_run_smart_query_replay_variant_seen_before_latest_run"])
         self.assertFalse(
@@ -834,6 +860,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
                 "default_exact_match": True,
             },
@@ -847,6 +874,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "alpha.md", "zeta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
                 "default_exact_match": False,
             },
@@ -875,22 +903,26 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
                 "qmd_replay_variant_seen_before_latest_run": False,
                 "qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
+                "smart_query_after_llm_cache_reset_variant_seen_before_latest_run": True,
                 "smart_query_replay_variant_seen_before_latest_run": True,
                 "smart_query_replay_lex_only_variant_seen_before_latest_run": True,
                 "smart_query_replay_vec_only_variant_seen_before_latest_run": True,
                 "qmd_replay_matches_qmd_default": True,
                 "qmd_after_llm_cache_reset_matches_qmd_default": True,
+                "smart_query_after_llm_cache_reset_matches_qmd_default": True,
                 "smart_query_replay_matches_qmd_default": True,
                 "smart_query_replay_lex_only_matches_qmd_default": True,
                 "smart_query_replay_vec_only_matches_qmd_default": True,
                 "qmd_replay_match_increases_qmd_default_count": True,
                 "qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                "smart_query_after_llm_cache_reset_match_increases_qmd_default_count": True,
                 "smart_query_replay_match_increases_qmd_default_count": True,
                 "smart_query_replay_lex_only_match_increases_qmd_default_count": True,
                 "smart_query_replay_vec_only_match_increases_qmd_default_count": True,

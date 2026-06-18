@@ -246,6 +246,7 @@ def report_dedup_key(report: dict[str, Any]) -> tuple[Any, ...]:
         tuple(report.get("smart_query_replay_lex_only_order") or []),
         tuple(report.get("smart_query_replay_vec_only_order") or []),
         tuple(report.get("qmd_after_llm_cache_reset_order") or []),
+        tuple(report.get("smart_query_after_llm_cache_reset_order") or []),
         tuple(report.get("qmd_expansion_prelude") or []),
     )
     if bundle_label:
@@ -592,6 +593,9 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     latest_qmd_after_llm_cache_reset_order = list(
         latest.get("qmd_after_llm_cache_reset_order") or []
     )
+    latest_smart_query_after_llm_cache_reset_order = list(
+        latest.get("smart_query_after_llm_cache_reset_order") or []
+    )
     latest_qmd_expansion_prelude = list(latest.get("qmd_expansion_prelude") or [])
     latest_pair = (tuple(latest_qmd_order), tuple(latest_smart_query_order))
 
@@ -599,6 +603,9 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         qmd_replay_matches_qmd_default = latest_qmd_replay_order == latest_qmd_order
         qmd_after_llm_cache_reset_matches_qmd_default = (
             latest_qmd_after_llm_cache_reset_order == latest_qmd_order
+        )
+        smart_query_after_llm_cache_reset_matches_qmd_default = (
+            latest_smart_query_after_llm_cache_reset_order == latest_qmd_order
         )
         smart_query_replay_matches_qmd_default = latest_smart_query_replay_order == latest_qmd_order
         smart_query_replay_lex_only_matches_qmd_default = (
@@ -617,22 +624,26 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
             "smart_query_replay_lex_only_order": latest_smart_query_replay_lex_only_order,
             "smart_query_replay_vec_only_order": latest_smart_query_replay_vec_only_order,
             "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
+            "smart_query_after_llm_cache_reset_order": latest_smart_query_after_llm_cache_reset_order,
             "qmd_expansion_prelude": latest_qmd_expansion_prelude,
             "qmd_default_variant_seen_before_latest_run": False,
             "smart_query_default_variant_seen_before_latest_run": False,
             "default_pair_seen_before_latest_run": False,
             "qmd_replay_variant_seen_before_latest_run": False,
             "qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
+            "smart_query_after_llm_cache_reset_variant_seen_before_latest_run": False,
             "smart_query_replay_variant_seen_before_latest_run": False,
             "smart_query_replay_lex_only_variant_seen_before_latest_run": False,
             "smart_query_replay_vec_only_variant_seen_before_latest_run": False,
             "qmd_replay_matches_qmd_default": qmd_replay_matches_qmd_default,
             "qmd_after_llm_cache_reset_matches_qmd_default": qmd_after_llm_cache_reset_matches_qmd_default,
+            "smart_query_after_llm_cache_reset_matches_qmd_default": smart_query_after_llm_cache_reset_matches_qmd_default,
             "smart_query_replay_matches_qmd_default": smart_query_replay_matches_qmd_default,
             "smart_query_replay_lex_only_matches_qmd_default": smart_query_replay_lex_only_matches_qmd_default,
             "smart_query_replay_vec_only_matches_qmd_default": smart_query_replay_vec_only_matches_qmd_default,
             "qmd_replay_match_increases_qmd_default_count": qmd_replay_matches_qmd_default,
             "qmd_after_llm_cache_reset_match_increases_qmd_default_count": qmd_after_llm_cache_reset_matches_qmd_default,
+            "smart_query_after_llm_cache_reset_match_increases_qmd_default_count": smart_query_after_llm_cache_reset_matches_qmd_default,
             "smart_query_replay_match_increases_qmd_default_count": smart_query_replay_matches_qmd_default,
             "smart_query_replay_lex_only_match_increases_qmd_default_count": smart_query_replay_lex_only_matches_qmd_default,
             "smart_query_replay_vec_only_match_increases_qmd_default_count": smart_query_replay_vec_only_matches_qmd_default,
@@ -661,6 +672,11 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         "qmd_after_llm_cache_reset_order",
         latest_qmd_after_llm_cache_reset_order,
     )
+    smart_query_after_reset_seen_before = sequence_seen_before_latest_run(
+        prior_reports,
+        "smart_query_after_llm_cache_reset_order",
+        latest_smart_query_after_llm_cache_reset_order,
+    )
     smart_query_replay_seen_before = sequence_seen_before_latest_run(
         prior_reports, "smart_query_replay_order", latest_smart_query_replay_order
     )
@@ -677,6 +693,9 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     qmd_replay_matches_qmd_default = latest_qmd_replay_order == latest_qmd_order
     qmd_after_llm_cache_reset_matches_qmd_default = (
         latest_qmd_after_llm_cache_reset_order == latest_qmd_order
+    )
+    smart_query_after_llm_cache_reset_matches_qmd_default = (
+        latest_smart_query_after_llm_cache_reset_order == latest_qmd_order
     )
     smart_query_replay_matches_qmd_default = latest_smart_query_replay_order == latest_qmd_order
     smart_query_replay_lex_only_matches_qmd_default = (
@@ -716,22 +735,26 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         "smart_query_replay_lex_only_order": latest_smart_query_replay_lex_only_order,
         "smart_query_replay_vec_only_order": latest_smart_query_replay_vec_only_order,
         "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
+        "smart_query_after_llm_cache_reset_order": latest_smart_query_after_llm_cache_reset_order,
         "qmd_expansion_prelude": latest_qmd_expansion_prelude,
         "qmd_default_variant_seen_before_latest_run": qmd_seen_before,
         "smart_query_default_variant_seen_before_latest_run": smart_query_seen_before,
         "default_pair_seen_before_latest_run": pair_seen_before,
         "qmd_replay_variant_seen_before_latest_run": qmd_replay_seen_before,
         "qmd_after_llm_cache_reset_variant_seen_before_latest_run": qmd_after_reset_seen_before,
+        "smart_query_after_llm_cache_reset_variant_seen_before_latest_run": smart_query_after_reset_seen_before,
         "smart_query_replay_variant_seen_before_latest_run": smart_query_replay_seen_before,
         "smart_query_replay_lex_only_variant_seen_before_latest_run": smart_query_replay_lex_only_seen_before,
         "smart_query_replay_vec_only_variant_seen_before_latest_run": smart_query_replay_vec_only_seen_before,
         "qmd_replay_matches_qmd_default": qmd_replay_matches_qmd_default,
         "qmd_after_llm_cache_reset_matches_qmd_default": qmd_after_llm_cache_reset_matches_qmd_default,
+        "smart_query_after_llm_cache_reset_matches_qmd_default": smart_query_after_llm_cache_reset_matches_qmd_default,
         "smart_query_replay_matches_qmd_default": smart_query_replay_matches_qmd_default,
         "smart_query_replay_lex_only_matches_qmd_default": smart_query_replay_lex_only_matches_qmd_default,
         "smart_query_replay_vec_only_matches_qmd_default": smart_query_replay_vec_only_matches_qmd_default,
         "qmd_replay_match_increases_qmd_default_count": qmd_replay_matches_qmd_default,
         "qmd_after_llm_cache_reset_match_increases_qmd_default_count": qmd_after_llm_cache_reset_matches_qmd_default,
+        "smart_query_after_llm_cache_reset_match_increases_qmd_default_count": smart_query_after_llm_cache_reset_matches_qmd_default,
         "smart_query_replay_match_increases_qmd_default_count": smart_query_replay_matches_qmd_default,
         "smart_query_replay_lex_only_match_increases_qmd_default_count": smart_query_replay_lex_only_matches_qmd_default,
         "smart_query_replay_vec_only_match_increases_qmd_default_count": smart_query_replay_vec_only_matches_qmd_default,
@@ -757,6 +780,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     smart_query_replay_lex_only_variants = unique_rows(reports, "smart_query_replay_lex_only_order")
     smart_query_replay_vec_only_variants = unique_rows(reports, "smart_query_replay_vec_only_order")
     qmd_after_reset_variants = unique_rows(reports, "qmd_after_llm_cache_reset_order")
+    smart_query_after_reset_variants = unique_rows(
+        reports, "smart_query_after_llm_cache_reset_order"
+    )
     qmd_prelude_variants = unique_rows(reports, "qmd_expansion_prelude")
     exact_match_count = sum(1 for report in reports if report.get("default_exact_match"))
 
@@ -766,6 +792,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     qmd_replay_match_count = count_reference_matches(reports, "qmd_replay_order")
     qmd_after_reset_match_count = count_reference_matches(
         reports, "qmd_after_llm_cache_reset_order"
+    )
+    smart_query_after_reset_match_count = count_reference_matches(
+        reports, "smart_query_after_llm_cache_reset_order"
     )
     smart_query_replay_match_count = count_reference_matches(
         reports, "smart_query_replay_order"
@@ -839,6 +868,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_qmd_after_llm_cache_reset_order": latest_run_effect.get(
             "qmd_after_llm_cache_reset_order"
         ),
+        "latest_run_smart_query_after_llm_cache_reset_order": latest_run_effect.get(
+            "smart_query_after_llm_cache_reset_order"
+        ),
         "latest_run_qmd_expansion_prelude": latest_run_effect.get("qmd_expansion_prelude"),
         "latest_run_qmd_default_variant_seen_before_latest_run": latest_run_effect.get(
             "qmd_default_variant_seen_before_latest_run"
@@ -855,6 +887,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": latest_run_effect.get(
             "qmd_after_llm_cache_reset_variant_seen_before_latest_run"
         ),
+        "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": latest_run_effect.get(
+            "smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
+        ),
         "latest_run_smart_query_replay_variant_seen_before_latest_run": latest_run_effect.get(
             "smart_query_replay_variant_seen_before_latest_run"
         ),
@@ -870,6 +905,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": latest_run_effect.get(
             "qmd_after_llm_cache_reset_matches_qmd_default"
         ),
+        "latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": latest_run_effect.get(
+            "smart_query_after_llm_cache_reset_matches_qmd_default"
+        ),
         "latest_run_smart_query_replay_matches_qmd_default": latest_run_effect.get(
             "smart_query_replay_matches_qmd_default"
         ),
@@ -884,6 +922,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": latest_run_effect.get(
             "qmd_after_llm_cache_reset_match_increases_qmd_default_count"
+        ),
+        "latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count": latest_run_effect.get(
+            "smart_query_after_llm_cache_reset_match_increases_qmd_default_count"
         ),
         "latest_run_smart_query_replay_match_increases_qmd_default_count": latest_run_effect.get(
             "smart_query_replay_match_increases_qmd_default_count"
@@ -901,9 +942,11 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
         "smart_query_replay_vec_only_order_variants": smart_query_replay_vec_only_variants,
         "qmd_after_llm_cache_reset_order_variants": qmd_after_reset_variants,
+        "smart_query_after_llm_cache_reset_order_variants": smart_query_after_reset_variants,
         "qmd_expansion_prelude_variants": qmd_prelude_variants,
         "qmd_replay_matches_qmd_default_count": qmd_replay_match_count,
         "qmd_after_llm_cache_reset_matches_qmd_default_count": qmd_after_reset_match_count,
+        "smart_query_after_llm_cache_reset_matches_qmd_default_count": smart_query_after_reset_match_count,
         "smart_query_replay_matches_qmd_default_count": smart_query_replay_match_count,
         "smart_query_replay_lex_only_matches_qmd_default_count": smart_query_replay_lex_only_match_count,
         "smart_query_replay_vec_only_matches_qmd_default_count": smart_query_replay_vec_only_match_count,
@@ -977,6 +1020,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary['qmd_after_llm_cache_reset_matches_qmd_default_count']}/{summary['run_count']}"
         ),
         (
+            "smart-query after-reset matches qmd default: "
+            f"{summary['smart_query_after_llm_cache_reset_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
             "smart-query replay matches qmd default: "
             f"{summary['smart_query_replay_matches_qmd_default_count']}/{summary['run_count']}"
         ),
@@ -1027,6 +1074,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{','.join(summary.get('latest_run_smart_query_replay_order') or []) or '<none>'}"
     )
     lines.append(
+        "latest run smart-query after-reset order: "
+        f"{','.join(summary.get('latest_run_smart_query_after_llm_cache_reset_order') or []) or '<none>'}"
+    )
+    lines.append(
         "latest run qmd expansion prelude: "
         f"{json.dumps(summary.get('latest_run_qmd_expansion_prelude') or [], ensure_ascii=False)}"
     )
@@ -1042,6 +1093,8 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{summary.get('latest_run_qmd_replay_variant_seen_before_latest_run', 'unavailable')}"
         ", qmd_after_reset="
         f"{summary.get('latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run', 'unavailable')}"
+        ", smart_query_after_reset="
+        f"{summary.get('latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run', 'unavailable')}"
         ", smart_query_replay="
         f"{summary.get('latest_run_smart_query_replay_variant_seen_before_latest_run', 'unavailable')}"
         ", smart_query_replay_lex_only="

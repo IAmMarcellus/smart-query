@@ -6625,6 +6625,9 @@ def annotate_rebuilt_report(
             "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count": summary.get(
                 "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count"
             ),
+            "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count": summary.get(
+                "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count"
+            ),
             "direct_variability_smart_query_replay_matches_qmd_default_count": summary.get(
                 "direct_variability_smart_query_replay_matches_qmd_default_count"
             ),
@@ -6682,6 +6685,9 @@ def annotate_rebuilt_report(
             "direct_variability_latest_run_qmd_after_llm_cache_reset_order": summary.get(
                 "direct_variability_latest_run_qmd_after_llm_cache_reset_order"
             ),
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_order": summary.get(
+                "direct_variability_latest_run_smart_query_after_llm_cache_reset_order"
+            ),
             "direct_variability_latest_run_qmd_expansion_prelude": summary.get(
                 "direct_variability_latest_run_qmd_expansion_prelude"
             ),
@@ -6700,6 +6706,9 @@ def annotate_rebuilt_report(
             "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": summary.get(
                 "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
             ),
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
+            ),
             "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run": summary.get(
                 "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"
             ),
@@ -6715,6 +6724,9 @@ def annotate_rebuilt_report(
             "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default": summary.get(
                 "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default"
             ),
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": summary.get(
+                "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default"
+            ),
             "direct_variability_latest_run_smart_query_replay_matches_qmd_default": summary.get(
                 "direct_variability_latest_run_smart_query_replay_matches_qmd_default"
             ),
@@ -6729,6 +6741,9 @@ def annotate_rebuilt_report(
             ),
             "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": summary.get(
                 "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count"
+            ),
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count": summary.get(
+                "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count"
             ),
             "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count": summary.get(
                 "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count"
@@ -11537,6 +11552,9 @@ def main() -> int:
         summary[
             "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count"
         ] = direct_variability_payload.get("qmd_after_llm_cache_reset_matches_qmd_default_count")
+        summary[
+            "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count"
+        ] = direct_variability_payload.get("smart_query_after_llm_cache_reset_matches_qmd_default_count")
         summary["direct_variability_smart_query_replay_matches_qmd_default_count"] = direct_variability_payload.get(
             "smart_query_replay_matches_qmd_default_count"
         )
@@ -11608,6 +11626,12 @@ def main() -> int:
             "latest_run_qmd_after_llm_cache_reset_order",
             direct_variability_latest_run_effect.get("qmd_after_llm_cache_reset_order"),
         )
+        summary[
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_order"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_after_llm_cache_reset_order",
+            direct_variability_latest_run_effect.get("smart_query_after_llm_cache_reset_order"),
+        )
         summary["direct_variability_latest_run_qmd_expansion_prelude"] = direct_variability_payload.get(
             "latest_run_qmd_expansion_prelude",
             direct_variability_latest_run_effect.get("qmd_expansion_prelude"),
@@ -11642,6 +11666,14 @@ def main() -> int:
                 "qmd_after_llm_cache_reset_matches_qmd_default"
             ),
         )
+        summary[
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_after_llm_cache_reset_matches_qmd_default",
+            direct_variability_latest_run_effect.get(
+                "smart_query_after_llm_cache_reset_matches_qmd_default"
+            ),
+        )
         summary["direct_variability_latest_run_smart_query_replay_matches_qmd_default"] = direct_variability_payload.get(
             "latest_run_smart_query_replay_matches_qmd_default",
             direct_variability_latest_run_effect.get("smart_query_replay_matches_qmd_default"),
@@ -11672,6 +11704,14 @@ def main() -> int:
             "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run",
             direct_variability_latest_run_effect.get(
                 "qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+            ),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
             ),
         )
         summary["direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"] = direct_variability_payload.get(
@@ -11706,6 +11746,14 @@ def main() -> int:
             "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count",
             direct_variability_latest_run_effect.get(
                 "qmd_after_llm_cache_reset_match_increases_qmd_default_count"
+            ),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count",
+            direct_variability_latest_run_effect.get(
+                "smart_query_after_llm_cache_reset_match_increases_qmd_default_count"
             ),
         )
         summary["direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count"] = direct_variability_payload.get(
@@ -11817,6 +11865,11 @@ def main() -> int:
             "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count="
             f"{summary['direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count']}"
         )
+    if summary.get("direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count="
+            f"{summary['direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count']}"
+        )
     if summary.get("direct_variability_smart_query_replay_matches_qmd_default_count") is not None:
         print(
             "direct_variability_smart_query_replay_matches_qmd_default_count="
@@ -11902,6 +11955,11 @@ def main() -> int:
             "direct_variability_latest_run_qmd_after_llm_cache_reset_order="
             f"{','.join(summary['direct_variability_latest_run_qmd_after_llm_cache_reset_order'])}"
         )
+    if summary.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_order="
+            f"{','.join(summary['direct_variability_latest_run_smart_query_after_llm_cache_reset_order'])}"
+        )
     if summary.get("direct_variability_latest_run_qmd_expansion_prelude") is not None:
         print(
             "direct_variability_latest_run_qmd_expansion_prelude="
@@ -11934,6 +11992,11 @@ def main() -> int:
             "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default="
             f"{summary['direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default']}"
         )
+    if summary.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default="
+            f"{summary['direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default']}"
+        )
     if summary.get("direct_variability_latest_run_smart_query_replay_matches_qmd_default") is not None:
         print(
             "direct_variability_latest_run_smart_query_replay_matches_qmd_default="
@@ -11959,6 +12022,11 @@ def main() -> int:
             "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run="
             f"{summary['direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run']}"
         )
+    if summary.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run']}"
+        )
     if summary.get("direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run") is not None:
         print(
             "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run="
@@ -11983,6 +12051,11 @@ def main() -> int:
         print(
             "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count="
             f"{summary['direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count']}"
+        )
+    if summary.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count="
+            f"{summary['direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count']}"
         )
     if summary.get("direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count") is not None:
         print(
