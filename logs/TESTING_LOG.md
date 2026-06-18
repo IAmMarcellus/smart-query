@@ -2,6 +2,12 @@
 
 Append concise summaries of testing, benchmarks, compatibility checks, and focused review runs here.
 
+- Testing/review follow-up (2026-06-18 08:11 UTC):
+  - Stayed narrow on the direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank variability seam and reused the checked raw side-by-side bundle artifacts instead of taking another live rerun after the chronological-ordering summarizer change.
+  - Re-ran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability` (`OK`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`), then re-rendered `/tmp/sq-20260618T0811Z-direct-no-rerank-variability-summary-rerendered.json` from the 11 checked no-rerank bundle directories and `/tmp/sq-20260618T0811Z-direct-candidate-limit-variability-summary-rerendered.json` from the 8 checked candidate-limit bundle directories.
+  - Results: the no-rerank rerender reproduced the 11-run parity call exactly and now also records `report_ordering_strategy=bundle_label_sequence_ascending`; the candidate-limit rerender preserved `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=3/8`, `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, and `safe_to_call_slice_stable=false`, but the current summarizer now makes the newest checked bundle explicit as `1781759137776976816-1207533` with `latest_run_discussion_value=repeats_existing_exact_match_branch`.
+  - Conclusion: no runtime retarget is justified. Keep the trio ignored and reuse the rerendered summaries before any more live reruns.
+
 - Testing/review follow-up (2026-06-18 06:16 UTC):
   - Stayed on the same direct live-qmd broader query-shaped-corpus no-rerank seam, treated the async `code 101` completion as potentially stale ordering noise, and re-ran the exact ignored test directly before changing any parity memory.
   - Re-ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` and used fresh bundle `1781763447022688990-1261739` as the authoritative newest sample.
