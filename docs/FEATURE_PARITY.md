@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 06:10 UTC
+
+- Fresh 2026-06-18 06:10 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus no-rerank seam and asked one parity question only: does one more rerun repeat the lone replay-aligned smart-query sample, or does qmd widen its own branch family again while smart-query default stays fixed?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, then ran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture` and summarized the checked artifact set into `/tmp/sq-20260618T0610Z-direct-no-rerank-variability-summary.json`.
+- [~] No-rerank direct parity is still not safe to call stable. The 10-run summary now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=4/10`, `qmd_replay_matches=4/10`, `smart_query_replay_matches=1/10`, `smart_query_replay_lex_only_matches=0/10`, and `smart_query_replay_vec_only_matches=0/10`.
+- [~] That expanded sample still argues for keeping smart-query runtime fixed: the summary keeps `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, `safe_to_call_slice_stable=false`, and stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`.
+- [~] The newest rerun widened qmd's own branch family instead of repeating a smart-query-side clue. Fresh bundle `1781763136585479729-1257362` added qmd default `zeta.md, epsilon.md, alpha.md, beta.md, delta.md, gamma.md` while smart-query default still stayed `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`; `latest_run_discussion_value` now reads `widens_qmd_branch_family`, and the lone replay-aligned smart-query sample still remains only `1/10`. Keep the trio ignored and keep this slice open.
+
 ## Evidence gathered on 2026-06-18 05:02 UTC
 
 - Fresh 2026-06-18 05:02 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one parity question only: does another rerun reproduce one stable smart-query-side miss, or does qmd keep moving its own head family while smart-query default stays fixed?
