@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 10:08 UTC
+
+- Fresh 2026-06-18 10:08 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit seam, re-asked only whether one more ignored rerun would repeat a stable smart-query-side miss, and left smart-query runtime fixed.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, then reran `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order -- --ignored --exact --nocapture` and summarized the checked artifact set into `/tmp/sq-20260618T1008Z-direct-candidate-limit-variability-summary.json`.
+- [~] Candidate-limit direct parity is still not safe to call stable. The 9-run summary now reads `qmd_default changed (6 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=3/9`, `qmd_replay_matches=3/9`, `smart_query_replay_matches=0/9`, `smart_query_replay_lex_only_matches=1/9`, and `smart_query_replay_vec_only_matches=1/9`.
+- [~] That widened sample strengthens the keep-runtime-fixed call again rather than weakening it: the summary still lands on `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, keeps `runtime_retarget_justified=false`, keeps `safe_to_call_slice_stable=false`, and still diagnoses the slice as `qmd_variants_escape_stable_smart_query_default_pool`.
+- [~] The newest checked rerun widened qmd drift again instead of repeating a smart-query-side mismatch family. Fresh bundle `1781777424671231421-1438148` added qmd default `zeta.md, epsilon.md` while smart-query default still stayed `epsilon.md, beta.md`; the latest-run read is now `latest_run_discussion_value=widens_qmd_branch_family`. Keep the trio ignored and keep this slice open.
+
 ## Evidence gathered on 2026-06-18 08:11 UTC
 
 - Fresh 2026-06-18 08:11 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and reused the checked raw side-by-side bundle artifacts instead of taking another noisy live rerun.
