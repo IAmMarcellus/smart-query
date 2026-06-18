@@ -115,6 +115,13 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             [["epsilon.md", "alpha.md"], ["zeta.md", "beta.md"]],
         )
         self.assertEqual(
+            summary["qmd_expansion_prelude_variants"],
+            [
+                ["expand: retrieval", "lex: definition of retrieval in data"],
+                ["expand: retrieval", "lex: definition of retrieval"],
+            ],
+        )
+        self.assertEqual(
             summary["smart_query_replay_vec_only_matches_qmd_default_count"],
             1,
         )
@@ -201,6 +208,52 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertEqual(summary["latest_run_discussion_value"], "widens_qmd_branch_family")
         self.assertIn("latest_run_discussion_value=widens_qmd_branch_family", summary["summary"])
+
+    def test_render_human_summary_includes_qmd_expansion_prelude_evidence(self) -> None:
+        summary = MODULE.summarize_reports(
+            [
+                {
+                    "bundle_label": "run-a",
+                    "label": "broader standalone expand candidate-limit",
+                    "qmd_order": ["epsilon.md", "alpha.md"],
+                    "smart_query_order": ["epsilon.md", "beta.md"],
+                    "qmd_replay_order": ["epsilon.md", "zeta.md"],
+                    "smart_query_replay_order": ["beta.md", "epsilon.md"],
+                    "smart_query_replay_lex_only_order": ["epsilon.md", "alpha.md"],
+                    "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                    "qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
+                    "qmd_expansion_prelude": [
+                        "expand: retrieval",
+                        "lex: definition of retrieval in data",
+                    ],
+                    "default_exact_match": False,
+                },
+                {
+                    "bundle_label": "run-b",
+                    "label": "broader standalone expand candidate-limit",
+                    "qmd_order": ["epsilon.md", "beta.md"],
+                    "smart_query_order": ["epsilon.md", "beta.md"],
+                    "qmd_replay_order": ["epsilon.md", "beta.md"],
+                    "smart_query_replay_order": ["zeta.md", "beta.md"],
+                    "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
+                    "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                    "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                    "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                    "default_exact_match": True,
+                },
+            ]
+        )
+
+        rendered = MODULE.render_human_summary(summary)
+
+        self.assertIn(
+            'qmd expansion prelude variants: [["expand: retrieval", "lex: definition of retrieval in data"], ["expand: retrieval", "lex: definition of retrieval"]]',
+            rendered,
+        )
+        self.assertIn(
+            'latest run qmd expansion prelude: ["expand: retrieval", "lex: definition of retrieval"]',
+            rendered,
+        )
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

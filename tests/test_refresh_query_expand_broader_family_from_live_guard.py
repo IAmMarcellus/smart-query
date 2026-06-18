@@ -11757,6 +11757,10 @@ class MainFlowTests(unittest.TestCase):
                                 "default_exact_match_count": 1,
                             }
                         ],
+                        "qmd_expansion_prelude_variants": [
+                            ["expand: retrieval", "lex: definition of retrieval in data"],
+                            ["expand: retrieval"],
+                        ],
                         "qmd_default_document_pool": ["epsilon.md", "alpha.md", "beta.md"],
                         "smart_query_default_document_pool": ["epsilon.md", "beta.md"],
                         "shared_default_document_pool": ["epsilon.md", "beta.md"],
@@ -11865,6 +11869,13 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(
+                summary["direct_variability_qmd_expansion_prelude_variants"],
+                [
+                    ["expand: retrieval", "lex: definition of retrieval in data"],
+                    ["expand: retrieval"],
+                ],
+            )
+            self.assertEqual(
                 summary["direct_variability_qmd_default_document_pool"],
                 ["epsilon.md", "alpha.md", "beta.md"],
             )
@@ -11921,6 +11932,10 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(summary["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
             self.assertEqual(summary["direct_variability_latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
             self.assertEqual(summary["direct_variability_latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
+            self.assertEqual(
+                summary["direct_variability_latest_run_qmd_expansion_prelude"],
+                ["expand: retrieval"],
+            )
             self.assertFalse(
                 summary["direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"]
             )
@@ -12020,6 +12035,10 @@ class MainFlowTests(unittest.TestCase):
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                'direct_variability_qmd_expansion_prelude_variants=[["expand: retrieval", "lex: definition of retrieval in data"], ["expand: retrieval"]]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_qmd_default_document_pool=epsilon.md,alpha.md,beta.md",
                 stdout_buffer.getvalue(),
             )
@@ -12093,6 +12112,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_smart_query_replay_order=zeta.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_latest_run_qmd_expansion_prelude=["expand: retrieval"]',
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

@@ -582,6 +582,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def render_human_summary(summary: dict[str, Any]) -> str:
+    qmd_expansion_prelude_variants = summary.get("qmd_expansion_prelude_variants") or []
     lines = [
         f"status: {summary['status']}",
         f"labels: {', '.join(summary.get('label_set') or []) or '<none>'}",
@@ -638,6 +639,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             "report ordering strategy: "
             f"{summary.get('report_ordering_strategy', 'input_order')}"
         ),
+        (
+            "qmd expansion prelude variants: "
+            f"{json.dumps(qmd_expansion_prelude_variants, ensure_ascii=False)}"
+        ),
     ]
     latest_run_effect = summary.get("latest_run_effect") or {}
     lines.append(
@@ -667,6 +672,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     lines.append(
         "latest run smart-query replay order: "
         f"{','.join(summary.get('latest_run_smart_query_replay_order') or []) or '<none>'}"
+    )
+    lines.append(
+        "latest run qmd expansion prelude: "
+        f"{json.dumps(summary.get('latest_run_qmd_expansion_prelude') or [], ensure_ascii=False)}"
     )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:

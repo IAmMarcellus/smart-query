@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import pathlib
+import shutil
 import subprocess
 import sys
-from typing import Sequence
+from typing import Any, Sequence
 
 
 DEFAULT_MAINTAINED_REPORT_DIR = pathlib.Path(
     "target/probe-artifacts/query-expand-broader/20260424T065009Z-67964"
 )
 DEFAULT_SPLIT_ROOT = pathlib.Path("target/probe-artifacts/query-expand-side-by-side")
+DEFAULT_RERUN_ARCHIVED_HELPER = pathlib.Path(
+    "scripts/rerun_archived_query_expand_split_bundle.py"
+)
+DEFAULT_SMART_QUERY_BIN = pathlib.Path("target/debug/smart-query")
 
 
 def resolve_bundle_dir(anchor: str, split_root: pathlib.Path) -> pathlib.Path:
@@ -37,6 +43,18 @@ def build_output_paths(output_prefix: pathlib.Path) -> tuple[pathlib.Path, pathl
     )
 
 
+def build_archived_refresh_paths(
+    output_prefix: pathlib.Path,
+    bundle_label: str,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    prefix = output_prefix.expanduser()
+    parent = prefix.parent
+    stem = prefix.name
+    refreshed_bundle_dir = parent / f"{stem}-archived-current-rerun" / bundle_label
+    overlay_split_root = parent / f"{stem}-archived-current-rerun-overlay"
+    return refreshed_bundle_dir, overlay_split_root
+
+
 def run_command(argv: Sequence[str]) -> None:
     print("+", " ".join(argv))
     subprocess.run(argv, check=True)
@@ -50,6 +68,93 @@ def selection_flag(selection_mode: str) -> list[str]:
     if selection_mode == "require-command-capture-compatible":
         return ["--require-command-capture-compatible"]
     raise ValueError(f"unsupported selection mode: {selection_mode}")
+
+
+def remove_path(path: pathlib.Path) -> None:
+    if not path.exists() and not path.is_symlink():
+        return
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+        return
+    shutil.rmtree(path)
+
+
+def create_split_root_overlay(
+    split_root: pathlib.Path,
+    refreshed_bundle_dir: pathlib.Path,
+    overlay_split_root: pathlib.Path,
+) -> pathlib.Path:
+    bundle_label = refreshed_bundle_dir.name
+    remove_path(overlay_split_root)
+    overlay_split_root.mkdir(parents=True, exist_ok=True)
+
+    bundle_replaced = False
+    for child in sorted(split_root.iterdir()):
+        if not child.is_dir():
+            continue
+        link_path = overlay_split_root / child.name
+        target = refreshed_bundle_dir if child.name == bundle_label else child.resolve()
+        link_path.symlink_to(target, target_is_directory=True)
+        if child.name == bundle_label:
+            bundle_replaced = True
+
+    if not bundle_replaced:
+        raise FileNotFoundError(
+            f"anchor bundle label '{bundle_label}' was not present under split root {split_root}"
+        )
+
+    return overlay_split_root.resolve()
+
+
+def prepare_archived_anchor_bundle_refresh(
+    *,
+    bundle_dir: pathlib.Path,
+    split_root: pathlib.Path,
+    output_prefix: pathlib.Path,
+    rerun_archived_helper: pathlib.Path,
+    smart_query_bin: pathlib.Path,
+) -> tuple[pathlib.Path, pathlib.Path, dict[str, Any]]:
+    refreshed_bundle_dir, overlay_split_root = build_archived_refresh_paths(
+        output_prefix,
+        bundle_dir.name,
+    )
+    rerun_command = [
+        sys.executable,
+        str(rerun_archived_helper),
+        str(bundle_dir),
+        "--output-bundle-dir",
+        str(refreshed_bundle_dir),
+        "--smart-query-bin",
+        str(smart_query_bin),
+        "--force",
+    ]
+    run_command(rerun_command)
+    effective_bundle_dir = refreshed_bundle_dir.resolve()
+    effective_split_root = create_split_root_overlay(
+        split_root,
+        effective_bundle_dir,
+        overlay_split_root,
+    )
+    metadata = {
+        "archived_anchor_bundle_refresh_requested": True,
+        "archived_anchor_bundle_refresh_source_bundle_dir": str(bundle_dir),
+        "archived_anchor_bundle_refresh_output_bundle_dir": str(effective_bundle_dir),
+        "archived_anchor_bundle_refresh_overlay_split_root": str(effective_split_root),
+        "archived_anchor_bundle_refresh_command": rerun_command,
+    }
+    return effective_bundle_dir, effective_split_root, metadata
+
+
+def annotate_rebuilt_reports(
+    report_paths: Sequence[pathlib.Path],
+    metadata: dict[str, Any],
+) -> None:
+    for report_path in report_paths:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError(f"expected JSON object in {report_path}")
+        payload.update(metadata)
+        report_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -101,6 +206,28 @@ def main() -> int:
         type=pathlib.Path,
         help="optional local qmd dist root to pass through to the compare helper",
     )
+    parser.add_argument(
+        "--refresh-archived-anchor-bundle",
+        action="store_true",
+        help=(
+            "rerun the archived anchor bundle with the current smart-query binary and rebuild the family/current-code reread reports against an overlay split root that swaps in the refreshed bundle"
+        ),
+    )
+    parser.add_argument(
+        "--rerun-archived-helper",
+        type=pathlib.Path,
+        default=DEFAULT_RERUN_ARCHIVED_HELPER,
+        help=(
+            "path to scripts/rerun_archived_query_expand_split_bundle.py "
+            f"(default: {DEFAULT_RERUN_ARCHIVED_HELPER})"
+        ),
+    )
+    parser.add_argument(
+        "--smart-query-bin",
+        type=pathlib.Path,
+        default=DEFAULT_SMART_QUERY_BIN,
+        help=f"current smart-query binary to pass to the archived rerun helper (default: {DEFAULT_SMART_QUERY_BIN})",
+    )
     args = parser.parse_args()
 
     script_dir = pathlib.Path(__file__).resolve().parent
@@ -110,6 +237,8 @@ def main() -> int:
     prior_family_report_json = args.prior_family_report_json.resolve()
     bundle_dir = resolve_bundle_dir(args.anchor_bundle, split_root)
     pair_json, family_json, reread_json = build_output_paths(args.output_prefix)
+    rerun_archived_helper = args.rerun_archived_helper.expanduser().resolve()
+    smart_query_bin = args.smart_query_bin.expanduser().resolve()
 
     if not compare_script.exists():
         raise FileNotFoundError(f"missing compare helper: {compare_script}")
@@ -121,6 +250,26 @@ def main() -> int:
         raise FileNotFoundError(f"missing prior family report json: {prior_family_report_json}")
     if not bundle_dir.exists():
         raise FileNotFoundError(f"missing split bundle dir: {bundle_dir}")
+    if args.refresh_archived_anchor_bundle and not rerun_archived_helper.exists():
+        raise FileNotFoundError(f"missing archived rerun helper: {rerun_archived_helper}")
+    if args.refresh_archived_anchor_bundle and not smart_query_bin.exists():
+        raise FileNotFoundError(f"missing smart-query binary: {smart_query_bin}")
+
+    effective_bundle_dir = bundle_dir
+    effective_split_root = split_root
+    archived_refresh_metadata: dict[str, Any] = {
+        "archived_anchor_bundle_refresh_requested": False,
+    }
+    if args.refresh_archived_anchor_bundle:
+        effective_bundle_dir, effective_split_root, archived_refresh_metadata = (
+            prepare_archived_anchor_bundle_refresh(
+                bundle_dir=bundle_dir,
+                split_root=split_root,
+                output_prefix=args.output_prefix,
+                rerun_archived_helper=rerun_archived_helper,
+                smart_query_bin=smart_query_bin,
+            )
+        )
 
     pair_json.parent.mkdir(parents=True, exist_ok=True)
     family_json.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +289,7 @@ def main() -> int:
             str(pair_json),
             *passthrough_qmd_args,
             str(maintained_report_dir),
-            str(bundle_dir),
+            str(effective_bundle_dir),
         ]
     )
     run_command(
@@ -153,7 +302,7 @@ def main() -> int:
             str(prior_family_report_json),
             *mode_args,
             str(maintained_report_dir),
-            str(split_root),
+            str(effective_split_root),
         ]
     )
     run_command(
@@ -167,13 +316,20 @@ def main() -> int:
             "--reuse-prior-selected-bundle-dirs",
             *mode_args,
             str(maintained_report_dir),
-            str(split_root),
+            str(effective_split_root),
         ]
+    )
+
+    annotate_rebuilt_reports(
+        (pair_json, family_json, reread_json),
+        archived_refresh_metadata,
     )
 
     print(f"pair_json={pair_json}")
     print(f"family_json={family_json}")
     print(f"current_code_reread_json={reread_json}")
+    for key, value in archived_refresh_metadata.items():
+        print(f"{key}={value}")
     return 0
 
 

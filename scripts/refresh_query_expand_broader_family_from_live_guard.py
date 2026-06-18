@@ -6549,6 +6549,9 @@ def annotate_rebuilt_report(
             "direct_variability_smart_query_default_order_variant_frequencies": summary.get(
                 "direct_variability_smart_query_default_order_variant_frequencies"
             ),
+            "direct_variability_qmd_expansion_prelude_variants": summary.get(
+                "direct_variability_qmd_expansion_prelude_variants"
+            ),
             "direct_variability_qmd_default_document_pool": summary.get(
                 "direct_variability_qmd_default_document_pool"
             ),
@@ -11409,6 +11412,9 @@ def main() -> int:
         summary["direct_variability_smart_query_default_order_variant_frequencies"] = direct_variability_payload.get(
             "smart_query_default_order_variant_frequencies"
         )
+        summary["direct_variability_qmd_expansion_prelude_variants"] = direct_variability_payload.get(
+            "qmd_expansion_prelude_variants"
+        )
         summary["direct_variability_qmd_default_document_pool"] = direct_variability_payload.get(
             "qmd_default_document_pool"
         )
@@ -11573,6 +11579,11 @@ def main() -> int:
         print(
             "direct_variability_smart_query_default_order_variant_frequencies="
             f"{json.dumps(summary['direct_variability_smart_query_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_qmd_expansion_prelude_variants") is not None:
+        print(
+            "direct_variability_qmd_expansion_prelude_variants="
+            f"{json.dumps(summary['direct_variability_qmd_expansion_prelude_variants'], ensure_ascii=False)}"
         )
     if summary.get("direct_variability_qmd_default_document_pool") is not None:
         print(
