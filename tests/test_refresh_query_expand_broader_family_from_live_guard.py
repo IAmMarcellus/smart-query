@@ -11734,6 +11734,9 @@ class MainFlowTests(unittest.TestCase):
                         "runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
                         "runtime_retarget_justified": False,
                         "safe_to_call_slice_stable": False,
+                        "qmd_vs_stable_smart_query_default_relation": {
+                            "diagnosis": "qmd_variants_escape_stable_smart_query_default_pool"
+                        },
                         "report_ordering_strategy": "bundle_label_sequence_ascending",
                         "latest_run_effect": {
                             "bundle_label": "run-b",
@@ -11803,6 +11806,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertFalse(summary["direct_variability_runtime_retarget_justified"])
             self.assertFalse(summary["direct_variability_safe_to_call_slice_stable"])
             self.assertEqual(
+                summary["direct_variability_stable_pool_diagnosis"],
+                "qmd_variants_escape_stable_smart_query_default_pool",
+            )
+            self.assertEqual(
+                summary["direct_variability_stable_pool_relation"]["diagnosis"],
+                "qmd_variants_escape_stable_smart_query_default_pool",
+            )
+            self.assertEqual(
                 summary["direct_variability_report_ordering_strategy"],
                 "bundle_label_sequence_ascending",
             )
@@ -11845,6 +11856,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_safe_to_call_slice_stable=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_stable_pool_diagnosis=qmd_variants_escape_stable_smart_query_default_pool",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

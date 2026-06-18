@@ -11289,6 +11289,14 @@ def main() -> int:
         summary["direct_variability_safe_to_call_slice_stable"] = direct_variability_payload.get(
             "safe_to_call_slice_stable"
         )
+        summary["direct_variability_stable_pool_relation"] = direct_variability_payload.get(
+            "qmd_vs_stable_smart_query_default_relation"
+        )
+        summary["direct_variability_stable_pool_diagnosis"] = (
+            (direct_variability_payload.get("qmd_vs_stable_smart_query_default_relation") or {}).get(
+                "diagnosis"
+            )
+        )
         summary["direct_variability_latest_run_effect"] = direct_variability_payload.get(
             "latest_run_effect"
         )
@@ -11334,6 +11342,11 @@ def main() -> int:
         print(
             "direct_variability_safe_to_call_slice_stable="
             f"{summary['direct_variability_safe_to_call_slice_stable']}"
+        )
+    if summary.get("direct_variability_stable_pool_diagnosis") is not None:
+        print(
+            "direct_variability_stable_pool_diagnosis="
+            f"{summary['direct_variability_stable_pool_diagnosis']}"
         )
     if summary.get("direct_variability_report_ordering_strategy") is not None:
         print(
