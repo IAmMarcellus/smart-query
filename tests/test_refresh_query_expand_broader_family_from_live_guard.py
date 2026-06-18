@@ -11907,6 +11907,19 @@ class MainFlowTests(unittest.TestCase):
                 summary["direct_variability_report_ordering_strategy"],
                 "bundle_label_sequence_ascending",
             )
+            self.assertEqual(summary["direct_variability_latest_run_bundle_label"], "run-b")
+            self.assertTrue(summary["direct_variability_latest_run_default_exact_match"])
+            self.assertFalse(
+                summary["direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run"
+                ]
+            )
+            self.assertFalse(
+                summary["direct_variability_latest_run_default_pair_seen_before_latest_run"]
+            )
             self.assertEqual(
                 summary["direct_variability_latest_run_classification"],
                 "new_qmd_default_variant_against_existing_smart_query_default",
@@ -11953,6 +11966,8 @@ class MainFlowTests(unittest.TestCase):
                     report["direct_variability_shared_default_document_pool"],
                     ["epsilon.md", "beta.md"],
                 )
+                self.assertEqual(report["direct_variability_latest_run_bundle_label"], "run-b")
+                self.assertTrue(report["direct_variability_latest_run_default_exact_match"])
                 self.assertEqual(
                     report["direct_variability_qmd_replay_matches_qmd_default_count"],
                     1,
@@ -12040,6 +12055,26 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_report_ordering_strategy=bundle_label_sequence_ascending",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_bundle_label=run-b",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_default_exact_match=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_default_pair_seen_before_latest_run=False",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

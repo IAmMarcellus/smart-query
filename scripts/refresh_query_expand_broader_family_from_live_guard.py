@@ -6594,6 +6594,21 @@ def annotate_rebuilt_report(
             "direct_variability_latest_run_effect": summary.get(
                 "direct_variability_latest_run_effect"
             ),
+            "direct_variability_latest_run_bundle_label": summary.get(
+                "direct_variability_latest_run_bundle_label"
+            ),
+            "direct_variability_latest_run_default_exact_match": summary.get(
+                "direct_variability_latest_run_default_exact_match"
+            ),
+            "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_default_pair_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_default_pair_seen_before_latest_run"
+            ),
             "direct_variability_latest_run_classification": summary.get(
                 "direct_variability_latest_run_classification"
             ),
@@ -11350,6 +11365,7 @@ def main() -> int:
                 stderr=direct_variability_completed.stderr,
             )
         direct_variability_payload = json.loads(direct_variability_completed.stdout)
+        direct_variability_latest_run_effect = direct_variability_payload.get("latest_run_effect") or {}
         summary["direct_variability_command"] = direct_variability_command
         summary["direct_variability_summary"] = direct_variability_payload
         summary["direct_variability_status"] = direct_variability_payload.get("status")
@@ -11413,11 +11429,39 @@ def main() -> int:
         summary["direct_variability_latest_run_effect"] = direct_variability_payload.get(
             "latest_run_effect"
         )
-        summary["direct_variability_latest_run_classification"] = (
-            (direct_variability_payload.get("latest_run_effect") or {}).get("classification")
+        summary["direct_variability_latest_run_bundle_label"] = direct_variability_payload.get(
+            "latest_run_bundle_label",
+            direct_variability_latest_run_effect.get("bundle_label"),
         )
-        summary["direct_variability_latest_run_discussion_value"] = (
-            (direct_variability_payload.get("latest_run_effect") or {}).get("discussion_value")
+        summary["direct_variability_latest_run_default_exact_match"] = direct_variability_payload.get(
+            "latest_run_default_exact_match",
+            direct_variability_latest_run_effect.get("default_exact_match"),
+        )
+        summary[
+            "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_qmd_default_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get("qmd_default_variant_seen_before_latest_run"),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_default_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "smart_query_default_variant_seen_before_latest_run"
+            ),
+        )
+        summary["direct_variability_latest_run_default_pair_seen_before_latest_run"] = direct_variability_payload.get(
+            "latest_run_default_pair_seen_before_latest_run",
+            direct_variability_latest_run_effect.get("default_pair_seen_before_latest_run"),
+        )
+        summary["direct_variability_latest_run_classification"] = direct_variability_payload.get(
+            "latest_run_classification",
+            direct_variability_latest_run_effect.get("classification"),
+        )
+        summary["direct_variability_latest_run_discussion_value"] = direct_variability_payload.get(
+            "latest_run_discussion_value",
+            direct_variability_latest_run_effect.get("discussion_value"),
         )
         summary["direct_variability_report_ordering_strategy"] = direct_variability_payload.get(
             "report_ordering_strategy"
@@ -11532,6 +11576,33 @@ def main() -> int:
         print(
             "direct_variability_report_ordering_strategy="
             f"{summary['direct_variability_report_ordering_strategy']}"
+        )
+    if summary.get("direct_variability_latest_run_bundle_label") is not None:
+        print(
+            "direct_variability_latest_run_bundle_label="
+            f"{summary['direct_variability_latest_run_bundle_label']}"
+        )
+    if summary.get("direct_variability_latest_run_default_exact_match") is not None:
+        print(
+            "direct_variability_latest_run_default_exact_match="
+            f"{summary['direct_variability_latest_run_default_exact_match']}"
+        )
+    if summary.get("direct_variability_latest_run_qmd_default_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_qmd_default_variant_seen_before_latest_run']}"
+        )
+    if summary.get(
+        "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run"
+    ) is not None:
+        print(
+            "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run']}"
+        )
+    if summary.get("direct_variability_latest_run_default_pair_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_default_pair_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_default_pair_seen_before_latest_run']}"
         )
     if summary.get("direct_variability_latest_run_classification") is not None:
         print(

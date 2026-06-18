@@ -495,6 +495,19 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "safe_to_call_slice_stable": runtime_retarget["safe_to_call_slice_stable"],
         "recommended_next_step": runtime_retarget["recommended_next_step"],
         "latest_run_effect": latest_run_effect,
+        "latest_run_bundle_label": latest_run_effect.get("bundle_label"),
+        "latest_run_default_exact_match": latest_run_effect.get("default_exact_match"),
+        "latest_run_qmd_default_variant_seen_before_latest_run": latest_run_effect.get(
+            "qmd_default_variant_seen_before_latest_run"
+        ),
+        "latest_run_smart_query_default_variant_seen_before_latest_run": latest_run_effect.get(
+            "smart_query_default_variant_seen_before_latest_run"
+        ),
+        "latest_run_default_pair_seen_before_latest_run": latest_run_effect.get(
+            "default_pair_seen_before_latest_run"
+        ),
+        "latest_run_classification": latest_run_effect.get("classification"),
+        "latest_run_discussion_value": latest_run_effect.get("discussion_value"),
         "qmd_replay_order_variants": qmd_replay_variants,
         "smart_query_replay_order_variants": smart_query_replay_variants,
         "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
@@ -590,6 +603,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{latest_run_effect.get('classification', 'unavailable')}"
         " / "
         f"{latest_run_effect.get('discussion_value', 'unavailable')}"
+    )
+    lines.append(
+        "latest run bundle: "
+        f"{summary.get('latest_run_bundle_label', 'unavailable')}"
+        " / match="
+        f"{summary.get('latest_run_default_exact_match', 'unavailable')}"
     )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:

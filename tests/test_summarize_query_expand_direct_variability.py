@@ -178,6 +178,16 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "discussion_value": "widens_qmd_branch_family",
             },
         )
+        self.assertEqual(summary["latest_run_bundle_label"], "run-b")
+        self.assertTrue(summary["latest_run_default_exact_match"])
+        self.assertFalse(summary["latest_run_qmd_default_variant_seen_before_latest_run"])
+        self.assertTrue(summary["latest_run_smart_query_default_variant_seen_before_latest_run"])
+        self.assertFalse(summary["latest_run_default_pair_seen_before_latest_run"])
+        self.assertEqual(
+            summary["latest_run_classification"],
+            "new_qmd_default_variant_against_existing_smart_query_default",
+        )
+        self.assertEqual(summary["latest_run_discussion_value"], "widens_qmd_branch_family")
         self.assertIn("latest_run_discussion_value=widens_qmd_branch_family", summary["summary"])
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
@@ -243,6 +253,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered["latest_run_effect"]["discussion_value"],
                 "widens_qmd_branch_family",
             )
+            self.assertEqual(rendered["latest_run_bundle_label"], "run-b")
+            self.assertFalse(rendered["latest_run_default_exact_match"])
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(written["status"], rendered["status"])
@@ -355,6 +367,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "discussion_value": "widens_qmd_branch_family",
             },
         )
+        self.assertEqual(
+            summary["latest_run_bundle_label"],
+            "1781763447022688990-1261739",
+        )
+        self.assertTrue(summary["latest_run_default_exact_match"])
 
     def test_summarize_reports_marks_stable_mismatch_as_runtime_target(self) -> None:
         reports = [
@@ -401,6 +418,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             summary["latest_run_effect"]["discussion_value"],
             "repeats_existing_mismatch_branch",
         )
+        self.assertEqual(summary["latest_run_classification"], "repeated_existing_mismatch_pair")
+        self.assertEqual(summary["latest_run_discussion_value"], "repeats_existing_mismatch_branch")
 
 
 if __name__ == "__main__":
