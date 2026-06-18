@@ -11734,6 +11734,7 @@ class MainFlowTests(unittest.TestCase):
                         "runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
                         "runtime_retarget_justified": False,
                         "safe_to_call_slice_stable": False,
+                        "report_ordering_strategy": "bundle_label_sequence_ascending",
                         "latest_run_effect": {
                             "bundle_label": "run-b",
                             "default_exact_match": True,
@@ -11802,6 +11803,14 @@ class MainFlowTests(unittest.TestCase):
             self.assertFalse(summary["direct_variability_runtime_retarget_justified"])
             self.assertFalse(summary["direct_variability_safe_to_call_slice_stable"])
             self.assertEqual(
+                summary["direct_variability_report_ordering_strategy"],
+                "bundle_label_sequence_ascending",
+            )
+            self.assertEqual(
+                summary["direct_variability_latest_run_classification"],
+                "new_qmd_default_variant_against_existing_smart_query_default",
+            )
+            self.assertEqual(
                 summary["direct_variability_latest_run_discussion_value"],
                 "widens_qmd_branch_family",
             )
@@ -11831,11 +11840,27 @@ class MainFlowTests(unittest.TestCase):
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                "direct_variability_runtime_retarget_justified=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_safe_to_call_slice_stable=False",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                "direct_variability_report_ordering_strategy=bundle_label_sequence_ascending",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_classification=new_qmd_default_variant_against_existing_smart_query_default",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_latest_run_discussion_value=widens_qmd_branch_family",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_recommended_next_step=Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
                 stdout_buffer.getvalue(),
             )
 

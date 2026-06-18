@@ -11292,8 +11292,14 @@ def main() -> int:
         summary["direct_variability_latest_run_effect"] = direct_variability_payload.get(
             "latest_run_effect"
         )
+        summary["direct_variability_latest_run_classification"] = (
+            (direct_variability_payload.get("latest_run_effect") or {}).get("classification")
+        )
         summary["direct_variability_latest_run_discussion_value"] = (
             (direct_variability_payload.get("latest_run_effect") or {}).get("discussion_value")
+        )
+        summary["direct_variability_report_ordering_strategy"] = direct_variability_payload.get(
+            "report_ordering_strategy"
         )
         summary["direct_variability_recommended_next_step"] = direct_variability_payload.get(
             "recommended_next_step"
@@ -11319,15 +11325,35 @@ def main() -> int:
             "direct_variability_runtime_retarget_posture="
             f"{summary['direct_variability_runtime_retarget_posture']}"
         )
+    if summary.get("direct_variability_runtime_retarget_justified") is not None:
+        print(
+            "direct_variability_runtime_retarget_justified="
+            f"{summary['direct_variability_runtime_retarget_justified']}"
+        )
     if summary.get("direct_variability_safe_to_call_slice_stable") is not None:
         print(
             "direct_variability_safe_to_call_slice_stable="
             f"{summary['direct_variability_safe_to_call_slice_stable']}"
         )
+    if summary.get("direct_variability_report_ordering_strategy") is not None:
+        print(
+            "direct_variability_report_ordering_strategy="
+            f"{summary['direct_variability_report_ordering_strategy']}"
+        )
+    if summary.get("direct_variability_latest_run_classification") is not None:
+        print(
+            "direct_variability_latest_run_classification="
+            f"{summary['direct_variability_latest_run_classification']}"
+        )
     if summary.get("direct_variability_latest_run_discussion_value") is not None:
         print(
             "direct_variability_latest_run_discussion_value="
             f"{summary['direct_variability_latest_run_discussion_value']}"
+        )
+    if summary.get("direct_variability_recommended_next_step") is not None:
+        print(
+            "direct_variability_recommended_next_step="
+            f"{summary['direct_variability_recommended_next_step']}"
         )
     print(
         "restored_prior_family_recovery_step_count="
