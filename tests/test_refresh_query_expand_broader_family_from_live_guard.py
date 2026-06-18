@@ -11790,6 +11790,11 @@ class MainFlowTests(unittest.TestCase):
                             "qmd_default_variant_seen_before_latest_run": False,
                             "smart_query_default_variant_seen_before_latest_run": True,
                             "default_pair_seen_before_latest_run": False,
+                            "qmd_replay_variant_seen_before_latest_run": False,
+                            "qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
+                            "smart_query_replay_variant_seen_before_latest_run": False,
+                            "smart_query_replay_lex_only_variant_seen_before_latest_run": False,
+                            "smart_query_replay_vec_only_variant_seen_before_latest_run": True,
                             "qmd_replay_matches_qmd_default": True,
                             "qmd_after_llm_cache_reset_matches_qmd_default": True,
                             "smart_query_replay_matches_qmd_default": False,
@@ -11808,6 +11813,11 @@ class MainFlowTests(unittest.TestCase):
                         "latest_run_smart_query_replay_matches_qmd_default": False,
                         "latest_run_smart_query_replay_lex_only_matches_qmd_default": True,
                         "latest_run_smart_query_replay_vec_only_matches_qmd_default": True,
+                        "latest_run_qmd_replay_variant_seen_before_latest_run": False,
+                        "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
+                        "latest_run_smart_query_replay_variant_seen_before_latest_run": False,
+                        "latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": False,
+                        "latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": True,
                         "latest_run_qmd_replay_match_increases_qmd_default_count": True,
                         "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
                         "latest_run_smart_query_replay_match_increases_qmd_default_count": False,
@@ -12012,6 +12022,29 @@ class MainFlowTests(unittest.TestCase):
             self.assertFalse(
                 summary["direct_variability_latest_run_default_pair_seen_before_latest_run"]
             )
+            self.assertFalse(
+                summary["direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"]
+            )
+            self.assertFalse(
+                summary[
+                    "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+                ]
+            )
+            self.assertFalse(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"
+                ]
+            )
+            self.assertFalse(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run"
+                ]
+            )
             self.assertEqual(
                 summary["direct_variability_latest_run_classification"],
                 "new_qmd_default_variant_against_existing_smart_query_default",
@@ -12069,16 +12102,39 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(report["direct_variability_latest_run_qmd_order"], ["epsilon.md", "beta.md"])
                 self.assertEqual(report["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
                 self.assertFalse(
+                    report["direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"]
+                )
+                self.assertFalse(
+                    report[
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertFalse(
                     report["direct_variability_latest_run_smart_query_replay_matches_qmd_default"]
+                )
+                self.assertFalse(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"
+                    ]
                 )
                 self.assertTrue(
                     report[
                         "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default"
                     ]
                 )
+                self.assertFalse(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run"
+                    ]
+                )
                 self.assertTrue(
                     report[
                         "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run"
                     ]
                 )
                 self.assertEqual(
@@ -12252,6 +12308,26 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_default_pair_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run=True",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

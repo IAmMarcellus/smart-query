@@ -6694,6 +6694,21 @@ def annotate_rebuilt_report(
             "direct_variability_latest_run_default_pair_seen_before_latest_run": summary.get(
                 "direct_variability_latest_run_default_pair_seen_before_latest_run"
             ),
+            "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run"
+            ),
+            "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": summary.get(
+                "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run"
+            ),
             "direct_variability_latest_run_qmd_replay_matches_qmd_default": summary.get(
                 "direct_variability_latest_run_qmd_replay_matches_qmd_default"
             ),
@@ -11647,6 +11662,40 @@ def main() -> int:
                 "smart_query_replay_vec_only_matches_qmd_default"
             ),
         )
+        summary["direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"] = direct_variability_payload.get(
+            "latest_run_qmd_replay_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get("qmd_replay_variant_seen_before_latest_run"),
+        )
+        summary[
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+            ),
+        )
+        summary["direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"] = direct_variability_payload.get(
+            "latest_run_smart_query_replay_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "smart_query_replay_variant_seen_before_latest_run"
+            ),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "smart_query_replay_lex_only_variant_seen_before_latest_run"
+            ),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run",
+            direct_variability_latest_run_effect.get(
+                "smart_query_replay_vec_only_variant_seen_before_latest_run"
+            ),
+        )
         summary["direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count"] = direct_variability_payload.get(
             "latest_run_qmd_replay_match_increases_qmd_default_count",
             direct_variability_latest_run_effect.get("qmd_replay_match_increases_qmd_default_count"),
@@ -11899,6 +11948,31 @@ def main() -> int:
         print(
             "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default="
             f"{summary['direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default']}"
+        )
+    if summary.get("direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run']}"
+        )
+    if summary.get("direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run']}"
+        )
+    if summary.get("direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run']}"
+        )
+    if summary.get("direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run']}"
+        )
+    if summary.get("direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run="
+            f"{summary['direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run']}"
         )
     if summary.get("direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count") is not None:
         print(

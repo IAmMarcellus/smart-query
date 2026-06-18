@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-18 — Preserve newest-run replay/order branch reuse as first-class direct-variability evidence
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve whether the newest run's qmd replay / qmd after-reset / smart-query replay / smart-query replay-lex-only / smart-query replay-vec-only order variants were already seen before that newest run instead of inferring from aggregate match-count deltas alone.
+- Use those explicit `*_variant_seen_before_latest_run` witnesses to distinguish a genuinely new replay/order branch from a newest rerun that only widened qmd default while replay-family evidence stayed old before reopening live reruns or runtime work.
+
 ## 2026-06-18 — Keep newest-run replay/default-alignment witnesses flattened in direct variability handoffs
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve the newest run's qmd replay / qmd after-reset / smart-query replay vs qmd-default match flags and whether each branch increased the qmd-default match count as root-level fields instead of leaving them only inside nested latest-run payloads.
