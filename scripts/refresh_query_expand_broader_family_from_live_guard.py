@@ -11940,6 +11940,11 @@ def main() -> int:
             "direct_variability_recommended_next_step="
             f"{summary['direct_variability_recommended_next_step']}"
         )
+    if summary.get("direct_variability_summary_text") is not None:
+        print(
+            "direct_variability_summary_text="
+            f"{summary['direct_variability_summary_text']}"
+        )
     print(
         "restored_prior_family_recovery_step_count="
         f"{summary['restored_prior_family_recovery_step_count']}"
