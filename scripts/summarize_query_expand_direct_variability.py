@@ -30,6 +30,7 @@ REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON = "bundle_summary_json"
 REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY = (
     "saved_direct_variability_summary_report"
 )
+UNSPECIFIED_REPORT_SOURCE_KIND = "unspecified_report_source"
 
 
 def parse_args() -> argparse.Namespace:
@@ -363,6 +364,54 @@ def unique_rows(reports: list[dict[str, Any]], field: str) -> list[list[str]]:
 
 def relation(unique_count: int) -> str:
     return "stable" if unique_count <= 1 else "changed"
+
+
+def normalize_report_source_kind(value: object) -> str:
+    source_kind = str(value or "").strip()
+    if source_kind:
+        return source_kind
+    return UNSPECIFIED_REPORT_SOURCE_KIND
+
+
+def order_report_source_kinds(source_kinds: set[str]) -> list[str]:
+    preferred_order = {
+        REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON: 0,
+        REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY: 1,
+        UNSPECIFIED_REPORT_SOURCE_KIND: 2,
+    }
+    return sorted(
+        source_kinds,
+        key=lambda source_kind: (preferred_order.get(source_kind, 99), source_kind),
+    )
+
+
+def summarize_report_sources(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    source_kind_counts: dict[str, int] = {}
+    saved_summary_inputs: list[str] = []
+    seen_saved_summary_inputs: set[str] = set()
+
+    for report in reports:
+        source_kind = normalize_report_source_kind(report.get("report_source_kind"))
+        source_kind_counts[source_kind] = source_kind_counts.get(source_kind, 0) + 1
+
+        source_summary_input = str(report.get("source_summary_input") or "").strip()
+        if source_summary_input and source_summary_input not in seen_saved_summary_inputs:
+            seen_saved_summary_inputs.add(source_summary_input)
+            saved_summary_inputs.append(source_summary_input)
+
+    ordered_source_kinds = order_report_source_kinds(set(source_kind_counts))
+    return {
+        "report_source_kinds": ordered_source_kinds,
+        "report_source_kind_counts": [
+            {
+                "report_source_kind": source_kind,
+                "count": source_kind_counts[source_kind],
+            }
+            for source_kind in ordered_source_kinds
+        ],
+        "saved_summary_inputs": saved_summary_inputs,
+        "saved_summary_input_count": len(saved_summary_inputs),
+    }
 
 
 def summarize_variant_frequencies(reports: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
@@ -827,7 +876,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         run_count=len(reports),
         stable_pool_relation=stable_pool_relation,
     )
+    report_source_summary = summarize_report_sources(reports)
     latest_run_effect = summarize_latest_run_effect(reports)
+    latest_report = reports[-1]
 
     summary = {
         "label_set": labels,
@@ -835,6 +886,10 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "duplicate_report_count": duplicate_report_count,
         "run_count": len(reports),
         "report_ordering_strategy": report_ordering_strategy,
+        "report_source_kinds": report_source_summary["report_source_kinds"],
+        "report_source_kind_counts": report_source_summary["report_source_kind_counts"],
+        "saved_summary_inputs": report_source_summary["saved_summary_inputs"],
+        "saved_summary_input_count": report_source_summary["saved_summary_input_count"],
         "status": status,
         "qmd_default_order_relation": qmd_relation,
         "smart_query_default_order_relation": smart_query_relation,
@@ -854,6 +909,12 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "recommended_next_step": runtime_retarget["recommended_next_step"],
         "latest_run_effect": latest_run_effect,
         "latest_run_bundle_label": latest_run_effect.get("bundle_label"),
+        "latest_run_report_source_kind": normalize_report_source_kind(
+            latest_report.get("report_source_kind")
+        ),
+        "latest_run_source_summary_input": (
+            str(latest_report.get("source_summary_input") or "").strip() or None
+        ),
         "latest_run_default_exact_match": latest_run_effect.get("default_exact_match"),
         "latest_run_qmd_order": latest_run_effect.get("qmd_order"),
         "latest_run_smart_query_order": latest_run_effect.get("smart_query_order"),
@@ -1040,10 +1101,27 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary.get('report_ordering_strategy', 'input_order')}"
         ),
         (
+            "report sources: "
+            + ", ".join(
+                f"{entry.get('report_source_kind')}={entry.get('count')}"
+                for entry in (summary.get("report_source_kind_counts") or [])
+            )
+        ),
+        (
+            "saved summary inputs used: "
+            f"{summary.get('saved_summary_input_count', 0)}"
+        ),
+        (
             "qmd expansion prelude variants: "
             f"{json.dumps(qmd_expansion_prelude_variants, ensure_ascii=False)}"
         ),
     ]
+    saved_summary_inputs = summary.get("saved_summary_inputs") or []
+    if saved_summary_inputs:
+        lines.append(
+            "saved summary input paths: "
+            f"{json.dumps(saved_summary_inputs, ensure_ascii=False)}"
+        )
     latest_run_effect = summary.get("latest_run_effect") or {}
     lines.append(
         "latest run effect: "
@@ -1057,6 +1135,13 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         " / match="
         f"{summary.get('latest_run_default_exact_match', 'unavailable')}"
     )
+    latest_run_source = str(summary.get("latest_run_report_source_kind") or "unavailable")
+    latest_run_source_summary_input = summary.get("latest_run_source_summary_input")
+    if latest_run_source_summary_input:
+        latest_run_source = (
+            f"{latest_run_source} via {latest_run_source_summary_input}"
+        )
+    lines.append(f"latest run report source: {latest_run_source}")
     lines.append(
         "latest run qmd default order: "
         f"{','.join(summary.get('latest_run_qmd_order') or []) or '<none>'}"

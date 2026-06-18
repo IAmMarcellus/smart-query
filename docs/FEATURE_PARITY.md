@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 20:15 UTC
+
+- Fresh 2026-06-18 20:15 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and made saved-summary reread provenance explicit instead of spending another live rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, and one saved-summary human reread grep against `/tmp/sq-20260618T1008Z-direct-candidate-limit-variability-summary.json` after extending the direct summarizer/tests.
+- [x] Saved-summary rereads now keep provenance explicit as well as newest-run witnesses: direct summaries preserve `report_source_kinds`, `report_source_kind_counts`, `saved_summary_inputs`, `saved_summary_input_count`, `latest_run_report_source_kind`, and `latest_run_source_summary_input`, while non-JSON human output now prints the report-source counts, saved-summary input paths, and latest-run report-source line directly.
+- [x] Mixed saved-summary-plus-raw-bundle rereads still collapse to the stronger raw-bundle provenance when both inputs describe the same checked report, so the provenance surface gets sharper without weakening dedupe or raw-bundle trust.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, use the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen live reruns or candidate-limit/no-rerank runtime work unless those provenance-explicit saved-summary human/JSON witnesses begin repeating one stable smart-query-side defect.
+
 ## Evidence gathered on 2026-06-18 20:06 UTC
 
 - Fresh 2026-06-18 20:06 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and closed the remaining saved-summary human-reread CLI regression gap instead of spending another live rerun.

@@ -492,10 +492,36 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 ["run-b", "run-a"],
             )
             self.assertEqual(
+                rendered["report_source_kinds"],
+                ["saved_direct_variability_summary_report"],
+            )
+            self.assertEqual(
+                rendered["report_source_kind_counts"],
+                [
+                    {
+                        "report_source_kind": "saved_direct_variability_summary_report",
+                        "count": 2,
+                    }
+                ],
+            )
+            self.assertEqual(rendered["saved_summary_input_count"], 1)
+            self.assertEqual(
+                rendered["saved_summary_inputs"],
+                [str(saved_summary_path)],
+            )
+            self.assertEqual(
                 rendered["status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
             )
             self.assertEqual(rendered["latest_run_bundle_label"], "run-a")
+            self.assertEqual(
+                rendered["latest_run_report_source_kind"],
+                "saved_direct_variability_summary_report",
+            )
+            self.assertEqual(
+                rendered["latest_run_source_summary_input"],
+                str(saved_summary_path),
+            )
             self.assertTrue(rendered["latest_run_default_exact_match"])
 
     def test_main_reuses_embedded_saved_direct_variability_reports_without_summary_paths(self) -> None:
@@ -772,7 +798,20 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             rendered = stdout.getvalue()
             self.assertIn("report ordering strategy: bundle_label_sequence_ascending", rendered)
             self.assertIn(
+                "report sources: saved_direct_variability_summary_report=2",
+                rendered,
+            )
+            self.assertIn("saved summary inputs used: 1", rendered)
+            self.assertIn(
+                f"saved summary input paths: [\"{saved_summary_path}\"]",
+                rendered,
+            )
+            self.assertIn(
                 "latest run bundle: 1781763447022688990-1261739 / match=True",
+                rendered,
+            )
+            self.assertIn(
+                f"latest run report source: saved_direct_variability_summary_report via {saved_summary_path}",
                 rendered,
             )
             self.assertIn(
@@ -850,6 +889,12 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(rendered["input_report_count"], 2)
             self.assertEqual(rendered["duplicate_report_count"], 1)
             self.assertEqual(rendered["run_count"], 1)
+            self.assertEqual(rendered["report_source_kinds"], ["bundle_summary_json"])
+            self.assertEqual(
+                rendered["report_source_kind_counts"],
+                [{"report_source_kind": "bundle_summary_json", "count": 1}],
+            )
+            self.assertEqual(rendered["saved_summary_input_count"], 0)
             self.assertEqual(
                 [report["bundle_label"] for report in rendered["reports"]],
                 ["run-a"],
