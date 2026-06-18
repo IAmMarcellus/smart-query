@@ -6531,6 +6531,79 @@ def annotate_rebuilt_report(
             "active_vs_frozen_replay_sensitivity_frozen_bundle_label": summary.get(
                 "active_vs_frozen_replay_sensitivity_frozen_bundle_label"
             ),
+            "direct_variability_summary_json": summary.get("direct_variability_summary_json"),
+            "direct_variability_status": summary.get("direct_variability_status"),
+            "direct_variability_run_count": summary.get("direct_variability_run_count"),
+            "direct_variability_qmd_default_order_relation": summary.get(
+                "direct_variability_qmd_default_order_relation"
+            ),
+            "direct_variability_smart_query_default_order_relation": summary.get(
+                "direct_variability_smart_query_default_order_relation"
+            ),
+            "direct_variability_exact_match_count": summary.get(
+                "direct_variability_exact_match_count"
+            ),
+            "direct_variability_qmd_default_order_variant_frequencies": summary.get(
+                "direct_variability_qmd_default_order_variant_frequencies"
+            ),
+            "direct_variability_smart_query_default_order_variant_frequencies": summary.get(
+                "direct_variability_smart_query_default_order_variant_frequencies"
+            ),
+            "direct_variability_qmd_default_document_pool": summary.get(
+                "direct_variability_qmd_default_document_pool"
+            ),
+            "direct_variability_smart_query_default_document_pool": summary.get(
+                "direct_variability_smart_query_default_document_pool"
+            ),
+            "direct_variability_shared_default_document_pool": summary.get(
+                "direct_variability_shared_default_document_pool"
+            ),
+            "direct_variability_qmd_replay_matches_qmd_default_count": summary.get(
+                "direct_variability_qmd_replay_matches_qmd_default_count"
+            ),
+            "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count": summary.get(
+                "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count"
+            ),
+            "direct_variability_smart_query_replay_matches_qmd_default_count": summary.get(
+                "direct_variability_smart_query_replay_matches_qmd_default_count"
+            ),
+            "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count": summary.get(
+                "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count"
+            ),
+            "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count": summary.get(
+                "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count"
+            ),
+            "direct_variability_runtime_retarget_posture": summary.get(
+                "direct_variability_runtime_retarget_posture"
+            ),
+            "direct_variability_runtime_retarget_justified": summary.get(
+                "direct_variability_runtime_retarget_justified"
+            ),
+            "direct_variability_safe_to_call_slice_stable": summary.get(
+                "direct_variability_safe_to_call_slice_stable"
+            ),
+            "direct_variability_stable_pool_relation": summary.get(
+                "direct_variability_stable_pool_relation"
+            ),
+            "direct_variability_stable_pool_diagnosis": summary.get(
+                "direct_variability_stable_pool_diagnosis"
+            ),
+            "direct_variability_report_ordering_strategy": summary.get(
+                "direct_variability_report_ordering_strategy"
+            ),
+            "direct_variability_latest_run_effect": summary.get(
+                "direct_variability_latest_run_effect"
+            ),
+            "direct_variability_latest_run_classification": summary.get(
+                "direct_variability_latest_run_classification"
+            ),
+            "direct_variability_latest_run_discussion_value": summary.get(
+                "direct_variability_latest_run_discussion_value"
+            ),
+            "direct_variability_recommended_next_step": summary.get(
+                "direct_variability_recommended_next_step"
+            ),
+            "direct_variability_summary_text": summary.get("direct_variability_summary_text"),
             "newest_local_pair_status": summary.get("newest_local_pair_status"),
             "newest_local_pair_summary": summary.get("newest_local_pair_summary"),
             "newest_local_pair_open_bucket_keys": summary.get("newest_local_pair_open_bucket_keys"),
@@ -11280,6 +11353,46 @@ def main() -> int:
         summary["direct_variability_command"] = direct_variability_command
         summary["direct_variability_summary"] = direct_variability_payload
         summary["direct_variability_status"] = direct_variability_payload.get("status")
+        summary["direct_variability_run_count"] = direct_variability_payload.get("run_count")
+        summary["direct_variability_qmd_default_order_relation"] = direct_variability_payload.get(
+            "qmd_default_order_relation"
+        )
+        summary["direct_variability_smart_query_default_order_relation"] = direct_variability_payload.get(
+            "smart_query_default_order_relation"
+        )
+        summary["direct_variability_exact_match_count"] = direct_variability_payload.get(
+            "exact_match_count"
+        )
+        summary["direct_variability_qmd_default_order_variant_frequencies"] = direct_variability_payload.get(
+            "qmd_default_order_variant_frequencies"
+        )
+        summary["direct_variability_smart_query_default_order_variant_frequencies"] = direct_variability_payload.get(
+            "smart_query_default_order_variant_frequencies"
+        )
+        summary["direct_variability_qmd_default_document_pool"] = direct_variability_payload.get(
+            "qmd_default_document_pool"
+        )
+        summary["direct_variability_smart_query_default_document_pool"] = direct_variability_payload.get(
+            "smart_query_default_document_pool"
+        )
+        summary["direct_variability_shared_default_document_pool"] = direct_variability_payload.get(
+            "shared_default_document_pool"
+        )
+        summary["direct_variability_qmd_replay_matches_qmd_default_count"] = direct_variability_payload.get(
+            "qmd_replay_matches_qmd_default_count"
+        )
+        summary[
+            "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count"
+        ] = direct_variability_payload.get("qmd_after_llm_cache_reset_matches_qmd_default_count")
+        summary["direct_variability_smart_query_replay_matches_qmd_default_count"] = direct_variability_payload.get(
+            "smart_query_replay_matches_qmd_default_count"
+        )
+        summary[
+            "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count"
+        ] = direct_variability_payload.get("smart_query_replay_lex_only_matches_qmd_default_count")
+        summary[
+            "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count"
+        ] = direct_variability_payload.get("smart_query_replay_vec_only_matches_qmd_default_count")
         summary["direct_variability_runtime_retarget_posture"] = direct_variability_payload.get(
             "runtime_retarget_posture"
         )
@@ -11328,6 +11441,73 @@ def main() -> int:
         print(f"direct_variability_summary_json={summary['direct_variability_summary_json']}")
     if summary.get("direct_variability_status") is not None:
         print(f"direct_variability_status={summary['direct_variability_status']}")
+    if summary.get("direct_variability_run_count") is not None:
+        print(f"direct_variability_run_count={summary['direct_variability_run_count']}")
+    if summary.get("direct_variability_qmd_default_order_relation") is not None:
+        print(
+            "direct_variability_qmd_default_order_relation="
+            f"{summary['direct_variability_qmd_default_order_relation']}"
+        )
+    if summary.get("direct_variability_smart_query_default_order_relation") is not None:
+        print(
+            "direct_variability_smart_query_default_order_relation="
+            f"{summary['direct_variability_smart_query_default_order_relation']}"
+        )
+    if summary.get("direct_variability_exact_match_count") is not None:
+        print(
+            "direct_variability_exact_match_count="
+            f"{summary['direct_variability_exact_match_count']}"
+        )
+    if summary.get("direct_variability_qmd_default_order_variant_frequencies") is not None:
+        print(
+            "direct_variability_qmd_default_order_variant_frequencies="
+            f"{json.dumps(summary['direct_variability_qmd_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_default_order_variant_frequencies") is not None:
+        print(
+            "direct_variability_smart_query_default_order_variant_frequencies="
+            f"{json.dumps(summary['direct_variability_smart_query_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_qmd_default_document_pool") is not None:
+        print(
+            "direct_variability_qmd_default_document_pool="
+            f"{','.join(summary['direct_variability_qmd_default_document_pool'])}"
+        )
+    if summary.get("direct_variability_smart_query_default_document_pool") is not None:
+        print(
+            "direct_variability_smart_query_default_document_pool="
+            f"{','.join(summary['direct_variability_smart_query_default_document_pool'])}"
+        )
+    if summary.get("direct_variability_shared_default_document_pool") is not None:
+        print(
+            "direct_variability_shared_default_document_pool="
+            f"{','.join(summary['direct_variability_shared_default_document_pool'])}"
+        )
+    if summary.get("direct_variability_qmd_replay_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_qmd_replay_matches_qmd_default_count="
+            f"{summary['direct_variability_qmd_replay_matches_qmd_default_count']}"
+        )
+    if summary.get("direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count="
+            f"{summary['direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count']}"
+        )
+    if summary.get("direct_variability_smart_query_replay_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_matches_qmd_default_count="
+            f"{summary['direct_variability_smart_query_replay_matches_qmd_default_count']}"
+        )
+    if summary.get("direct_variability_smart_query_replay_lex_only_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count="
+            f"{summary['direct_variability_smart_query_replay_lex_only_matches_qmd_default_count']}"
+        )
+    if summary.get("direct_variability_smart_query_replay_vec_only_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count="
+            f"{summary['direct_variability_smart_query_replay_vec_only_matches_qmd_default_count']}"
+        )
     if summary.get("direct_variability_runtime_retarget_posture") is not None:
         print(
             "direct_variability_runtime_retarget_posture="

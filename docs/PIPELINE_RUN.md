@@ -882,14 +882,16 @@
 - qmd-style `multi-get` should honor only the first positional target; extra positional spillover may parse for compatibility but should not change execution.
 
 ## Current focus
-- Keep the active parity lane on the broader standalone `expand:` authority-handoff seam, not runtime retargeting.
+- Keep the active parity lane on the ignored direct live-qmd broader query-shaped `expand:` authority-handoff seam, not runtime retargeting.
 - Keep smart-query runtime fixed until a mismatch survives across the checked qmd `default / replay / reset` family.
-- Treat `/tmp/sq-20260529T1019Z-candidate-limit-live-refresh-next122-live-guard-summary.json` plus its companion first-manual checkpoint JSON as the newest direct blocked-root authority references toward the missing `/tmp/sq-20260511T1354Z-live-refresh-family.json` root.
-- Carry forward that live authority data now exercises `mixed_source_command_handoff` for the blocked-report merge, while recovery-progress-side mixed-source live variants remain unchecked and broader ignored live-qmd `expand:` order/hit-set tests still remain open.
-- Keep bundle `1778861423839549523-1450207` and `/tmp/sq-20260515T1608Z-candidate-limit-live-refresh-next57-{pair,family,family-current-code-reread}.json` as the newest checked comparable local red-anchor evidence.
-- Spend the lane on evidence surfaces that directly protect this blocked-root handoff read; do not widen into polish-only cleanup while the checked-family parity seam is still open.
+- Treat `/tmp/sq-20260617T0513Z-active-anchor-archived-refresh-family-current-code-reread.json` plus the checked 8-run candidate-limit and 11-run no-rerank direct-variability summaries as the current authority bundle for this lane.
+- Carry forward that the direct trio stays gated under `#[ignore]`: default has reproduced green, while candidate-limit and no-rerank still read as qmd-default instability first rather than a stable smart-query-only mismatch family.
+- Spend the lane on evidence surfaces that directly protect or sharpen that keep-runtime-fixed call; do not widen into polish-only cleanup while the checked direct-family parity seam is still open.
 
 ## Durable state
+- Fresh 2026-06-18 07:45 UTC builder follow-through kept the broader direct live-qmd `expand:` lane runtime-conservative and tightened one more downstream evidence handoff instead of reopening runtime behavior: `scripts/refresh_query_expand_broader_family_from_live_guard.py` now preserves direct run-count / exact-match-count / replay-match-count fields, default-order variant-frequency arrays, and default/shared document pools from checked direct-variability summaries, mirrors those fields onto rebuilt pair/family/current-code reports, and prints them to stdout beside the existing runtime-posture/diagnosis hints.
+- Focused verification stayed honest on the edited tree: `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py`, `python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.MainFlowTests.test_main_writes_direct_variability_summary_when_inputs_are_provided` (`Ran 1 test`, `OK`), `python3 -m pytest -q tests/test_refresh_query_expand_broader_family_from_live_guard.py -k 'writes_direct_variability_summary_when_inputs_are_provided'` (`1 passed, 141 deselected`), and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact` (`1 passed`) all stayed green.
+- That sharpens the current decision boundary without changing runtime: downstream rereads no longer need to reopen nested direct-summary JSON just to recover whether qmd widened its own default family, which document pool stayed stable on the smart-query side, or how far replay/default alignment actually got before the checked keep-runtime-fixed call was made.
 - Fresh 2026-04-23 04:05 UTC builder follow-through kept the broader maintained-corpus `expand:` lane on one narrow compare-layer normalization fix instead of another runtime retarget: `scripts/compare_query_expand_broader_artifacts.py` now strips package-root dependency manifest-signature noise from semantic qmd command-context comparisons while preserving package identity fields.
 - Focused verification stayed honest on the edited tree: `python3 -m unittest tests.test_compare_query_expand_broader_artifacts -q` passed with the focused Python suite now at `51` tests, `cargo test -q -p smart-query-cli --test qmd_side_by_side capture_command_binary_summary_records_launcher_target_package_roots -- --exact` passed again, and refreshed compare `target/probe-artifacts/query-expand-broader/20260423T035801Z-2287373/compare-vs-split-semantic-package-normalized.json` now reports `semantic_command_context_relation = same` on the fresh maintained/split pair.
 - That narrows the causal story in the right direction instead of widening it: package-root capture still exists and canonical command context still records real package-manifest/traversal differences, but those package-asset details no longer masquerade as semantic command-context evidence. The remaining blocker is still the behavioral typed-query-family split and reset drift after semantic command context is held constant.
@@ -1075,7 +1077,7 @@ Then:
 
 ## Open questions
 - Does any future candidate-limit rerun settle onto one repeatable smart-query-only mismatch family, or does qmd default keep branching before that can happen?
-- Does the lone covered no-rerank replay-alignment sample stay a `1/9` outlier, or does it ever start repeating enough to justify a narrower runtime investigation?
+- Does the lone covered no-rerank replay-alignment sample stay a `1/11` outlier, or does it ever start repeating enough to justify a narrower runtime investigation?
 - Can a future direct artifact family ever flip `safe_to_call_slice_stable` to true on one mixed slice without losing the current qmd-drift diagnosis?
 
 ## Deliverable

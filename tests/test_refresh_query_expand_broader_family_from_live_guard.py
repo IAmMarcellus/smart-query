@@ -11731,6 +11731,40 @@ class MainFlowTests(unittest.TestCase):
                     write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
                     direct_payload = {
                         "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                        "run_count": 2,
+                        "qmd_default_order_relation": "changed",
+                        "smart_query_default_order_relation": "stable",
+                        "exact_match_count": 1,
+                        "qmd_default_order_variant_frequencies": [
+                            {
+                                "order": ["epsilon.md", "alpha.md"],
+                                "count": 1,
+                                "bundle_labels": ["run-a"],
+                                "default_exact_match_count": 0,
+                            },
+                            {
+                                "order": ["epsilon.md", "beta.md"],
+                                "count": 1,
+                                "bundle_labels": ["run-b"],
+                                "default_exact_match_count": 1,
+                            },
+                        ],
+                        "smart_query_default_order_variant_frequencies": [
+                            {
+                                "order": ["epsilon.md", "beta.md"],
+                                "count": 2,
+                                "bundle_labels": ["run-a", "run-b"],
+                                "default_exact_match_count": 1,
+                            }
+                        ],
+                        "qmd_default_document_pool": ["epsilon.md", "alpha.md", "beta.md"],
+                        "smart_query_default_document_pool": ["epsilon.md", "beta.md"],
+                        "shared_default_document_pool": ["epsilon.md", "beta.md"],
+                        "qmd_replay_matches_qmd_default_count": 1,
+                        "qmd_after_llm_cache_reset_matches_qmd_default_count": 1,
+                        "smart_query_replay_matches_qmd_default_count": 0,
+                        "smart_query_replay_lex_only_matches_qmd_default_count": 1,
+                        "smart_query_replay_vec_only_matches_qmd_default_count": 0,
                         "runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
                         "runtime_retarget_justified": False,
                         "safe_to_call_slice_stable": False,
@@ -11786,6 +11820,10 @@ class MainFlowTests(unittest.TestCase):
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
             direct_variability_path = MODULE.build_direct_variability_summary_json_path(output_prefix)
             payload = json.loads(direct_variability_path.read_text(encoding="utf-8"))
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+            pair_report = json.loads(pair_json.read_text(encoding="utf-8"))
+            family_report = json.loads(family_json.read_text(encoding="utf-8"))
+            reread_report = json.loads(reread_json.read_text(encoding="utf-8"))
 
             self.assertEqual(
                 summary["direct_variability_inputs"],
@@ -11798,6 +11836,58 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["direct_variability_status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+            )
+            self.assertEqual(summary["direct_variability_run_count"], 2)
+            self.assertEqual(summary["direct_variability_qmd_default_order_relation"], "changed")
+            self.assertEqual(summary["direct_variability_smart_query_default_order_relation"], "stable")
+            self.assertEqual(summary["direct_variability_exact_match_count"], 1)
+            self.assertEqual(
+                summary["direct_variability_qmd_default_order_variant_frequencies"][0]["order"],
+                ["epsilon.md", "alpha.md"],
+            )
+            self.assertEqual(
+                summary["direct_variability_smart_query_default_order_variant_frequencies"],
+                [
+                    {
+                        "order": ["epsilon.md", "beta.md"],
+                        "count": 2,
+                        "bundle_labels": ["run-a", "run-b"],
+                        "default_exact_match_count": 1,
+                    }
+                ],
+            )
+            self.assertEqual(
+                summary["direct_variability_qmd_default_document_pool"],
+                ["epsilon.md", "alpha.md", "beta.md"],
+            )
+            self.assertEqual(
+                summary["direct_variability_smart_query_default_document_pool"],
+                ["epsilon.md", "beta.md"],
+            )
+            self.assertEqual(
+                summary["direct_variability_shared_default_document_pool"],
+                ["epsilon.md", "beta.md"],
+            )
+            self.assertEqual(summary["direct_variability_qmd_replay_matches_qmd_default_count"], 1)
+            self.assertEqual(
+                summary["direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count"],
+                1,
+            )
+            self.assertEqual(
+                summary["direct_variability_smart_query_replay_matches_qmd_default_count"],
+                0,
+            )
+            self.assertEqual(
+                summary[
+                    "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count"
+                ],
+                1,
+            )
+            self.assertEqual(
+                summary[
+                    "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count"
+                ],
+                0,
             )
             self.assertEqual(
                 summary["direct_variability_runtime_retarget_posture"],
@@ -11838,12 +11928,98 @@ class MainFlowTests(unittest.TestCase):
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
             )
             self.assertEqual(summary["direct_variability_summary"], payload)
+            for report in (pair_report, family_report, reread_report):
+                self.assertEqual(
+                    report["direct_variability_summary_json"],
+                    str(direct_variability_path),
+                )
+                self.assertEqual(
+                    report["direct_variability_run_count"],
+                    2,
+                )
+                self.assertEqual(
+                    report["direct_variability_qmd_default_order_relation"],
+                    "changed",
+                )
+                self.assertEqual(
+                    report["direct_variability_smart_query_default_order_relation"],
+                    "stable",
+                )
+                self.assertEqual(
+                    report["direct_variability_qmd_default_document_pool"],
+                    ["epsilon.md", "alpha.md", "beta.md"],
+                )
+                self.assertEqual(
+                    report["direct_variability_shared_default_document_pool"],
+                    ["epsilon.md", "beta.md"],
+                )
+                self.assertEqual(
+                    report["direct_variability_qmd_replay_matches_qmd_default_count"],
+                    1,
+                )
+                self.assertEqual(
+                    report["direct_variability_smart_query_replay_lex_only_matches_qmd_default_count"],
+                    1,
+                )
             self.assertIn(
                 f"direct_variability_summary_json={direct_variability_path}",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
                 "direct_variability_status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn("direct_variability_run_count=2", stdout_buffer.getvalue())
+            self.assertIn(
+                "direct_variability_qmd_default_order_relation=changed",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_smart_query_default_order_relation=stable",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_exact_match_count=1",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_qmd_default_order_variant_frequencies=[{"order": ["epsilon.md", "alpha.md"], "count": 1, "bundle_labels": ["run-a"], "default_exact_match_count": 0}, {"order": ["epsilon.md", "beta.md"], "count": 1, "bundle_labels": ["run-b"], "default_exact_match_count": 1}]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_smart_query_default_order_variant_frequencies=[{"order": ["epsilon.md", "beta.md"], "count": 2, "bundle_labels": ["run-a", "run-b"], "default_exact_match_count": 1}]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_qmd_default_document_pool=epsilon.md,alpha.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_smart_query_default_document_pool=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_shared_default_document_pool=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_qmd_replay_matches_qmd_default_count=1",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count=1",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_smart_query_replay_matches_qmd_default_count=0",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count=1",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count=0",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
