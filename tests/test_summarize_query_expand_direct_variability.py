@@ -547,6 +547,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 label="broader standalone expand no-rerank",
                 qmd_order=["epsilon.md", "beta.md", "zeta.md"],
                 smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_lex_only_order=["zeta.md", "beta.md", "epsilon.md"],
+                smart_query_replay_vec_only_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_after_reset_order=["epsilon.md", "beta.md", "zeta.md"],
                 qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
             )
             run_older = self.write_summary(
@@ -555,6 +560,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 label="broader standalone expand no-rerank",
                 qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
                 smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_replay_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_replay_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_replay_lex_only_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_after_reset_order=["epsilon.md", "alpha.md", "zeta.md"],
                 qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
             )
             saved_summary_path = root / "saved-direct-variability-summary.json"
@@ -595,6 +605,30 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "1781763447022688990-1261739",
             )
             self.assertTrue(rendered["latest_run_default_exact_match"])
+            self.assertTrue(rendered["latest_run_qmd_replay_matches_qmd_default"])
+            self.assertTrue(
+                rendered["latest_run_qmd_after_llm_cache_reset_matches_qmd_default"]
+            )
+            self.assertTrue(rendered["latest_run_smart_query_replay_matches_qmd_default"])
+            self.assertTrue(
+                rendered["latest_run_smart_query_replay_match_increases_qmd_default_count"]
+            )
+            self.assertFalse(
+                rendered["latest_run_smart_query_replay_lex_only_matches_qmd_default"]
+            )
+            self.assertFalse(
+                rendered[
+                    "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertTrue(
+                rendered["latest_run_smart_query_replay_vec_only_matches_qmd_default"]
+            )
+            self.assertTrue(
+                rendered[
+                    "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count"
+                ]
+            )
             self.assertEqual(
                 rendered["latest_run_discussion_value"],
                 "widens_qmd_branch_family",
