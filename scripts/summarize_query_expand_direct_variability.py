@@ -358,12 +358,32 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     latest = reports[-1]
     latest_qmd_order = list(latest.get("qmd_order") or [])
     latest_smart_query_order = list(latest.get("smart_query_order") or [])
+    latest_qmd_replay_order = list(latest.get("qmd_replay_order") or [])
+    latest_smart_query_replay_order = list(latest.get("smart_query_replay_order") or [])
+    latest_smart_query_replay_lex_only_order = list(
+        latest.get("smart_query_replay_lex_only_order") or []
+    )
+    latest_smart_query_replay_vec_only_order = list(
+        latest.get("smart_query_replay_vec_only_order") or []
+    )
+    latest_qmd_after_llm_cache_reset_order = list(
+        latest.get("qmd_after_llm_cache_reset_order") or []
+    )
+    latest_qmd_expansion_prelude = list(latest.get("qmd_expansion_prelude") or [])
     latest_pair = (tuple(latest_qmd_order), tuple(latest_smart_query_order))
 
     if len(reports) == 1:
         return {
             "bundle_label": latest.get("bundle_label"),
             "default_exact_match": latest.get("default_exact_match"),
+            "qmd_order": latest_qmd_order,
+            "smart_query_order": latest_smart_query_order,
+            "qmd_replay_order": latest_qmd_replay_order,
+            "smart_query_replay_order": latest_smart_query_replay_order,
+            "smart_query_replay_lex_only_order": latest_smart_query_replay_lex_only_order,
+            "smart_query_replay_vec_only_order": latest_smart_query_replay_vec_only_order,
+            "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
+            "qmd_expansion_prelude": latest_qmd_expansion_prelude,
             "qmd_default_variant_seen_before_latest_run": False,
             "smart_query_default_variant_seen_before_latest_run": False,
             "default_pair_seen_before_latest_run": False,
@@ -408,6 +428,14 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     return {
         "bundle_label": latest.get("bundle_label"),
         "default_exact_match": latest.get("default_exact_match"),
+        "qmd_order": latest_qmd_order,
+        "smart_query_order": latest_smart_query_order,
+        "qmd_replay_order": latest_qmd_replay_order,
+        "smart_query_replay_order": latest_smart_query_replay_order,
+        "smart_query_replay_lex_only_order": latest_smart_query_replay_lex_only_order,
+        "smart_query_replay_vec_only_order": latest_smart_query_replay_vec_only_order,
+        "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
+        "qmd_expansion_prelude": latest_qmd_expansion_prelude,
         "qmd_default_variant_seen_before_latest_run": qmd_seen_before,
         "smart_query_default_variant_seen_before_latest_run": smart_query_seen_before,
         "default_pair_seen_before_latest_run": pair_seen_before,
@@ -497,6 +525,20 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_effect": latest_run_effect,
         "latest_run_bundle_label": latest_run_effect.get("bundle_label"),
         "latest_run_default_exact_match": latest_run_effect.get("default_exact_match"),
+        "latest_run_qmd_order": latest_run_effect.get("qmd_order"),
+        "latest_run_smart_query_order": latest_run_effect.get("smart_query_order"),
+        "latest_run_qmd_replay_order": latest_run_effect.get("qmd_replay_order"),
+        "latest_run_smart_query_replay_order": latest_run_effect.get("smart_query_replay_order"),
+        "latest_run_smart_query_replay_lex_only_order": latest_run_effect.get(
+            "smart_query_replay_lex_only_order"
+        ),
+        "latest_run_smart_query_replay_vec_only_order": latest_run_effect.get(
+            "smart_query_replay_vec_only_order"
+        ),
+        "latest_run_qmd_after_llm_cache_reset_order": latest_run_effect.get(
+            "qmd_after_llm_cache_reset_order"
+        ),
+        "latest_run_qmd_expansion_prelude": latest_run_effect.get("qmd_expansion_prelude"),
         "latest_run_qmd_default_variant_seen_before_latest_run": latest_run_effect.get(
             "qmd_default_variant_seen_before_latest_run"
         ),
@@ -609,6 +651,22 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{summary.get('latest_run_bundle_label', 'unavailable')}"
         " / match="
         f"{summary.get('latest_run_default_exact_match', 'unavailable')}"
+    )
+    lines.append(
+        "latest run qmd default order: "
+        f"{','.join(summary.get('latest_run_qmd_order') or []) or '<none>'}"
+    )
+    lines.append(
+        "latest run smart-query default order: "
+        f"{','.join(summary.get('latest_run_smart_query_order') or []) or '<none>'}"
+    )
+    lines.append(
+        "latest run qmd replay order: "
+        f"{','.join(summary.get('latest_run_qmd_replay_order') or []) or '<none>'}"
+    )
+    lines.append(
+        "latest run smart-query replay order: "
+        f"{','.join(summary.get('latest_run_smart_query_replay_order') or []) or '<none>'}"
     )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:

@@ -11775,6 +11775,14 @@ class MainFlowTests(unittest.TestCase):
                         "latest_run_effect": {
                             "bundle_label": "run-b",
                             "default_exact_match": True,
+                            "qmd_order": ["epsilon.md", "beta.md"],
+                            "smart_query_order": ["epsilon.md", "beta.md"],
+                            "qmd_replay_order": ["epsilon.md", "beta.md"],
+                            "smart_query_replay_order": ["zeta.md", "beta.md"],
+                            "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md"],
+                            "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                            "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                            "qmd_expansion_prelude": ["expand: retrieval"],
                             "qmd_default_variant_seen_before_latest_run": False,
                             "smart_query_default_variant_seen_before_latest_run": True,
                             "default_pair_seen_before_latest_run": False,
@@ -11909,6 +11917,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["direct_variability_latest_run_bundle_label"], "run-b")
             self.assertTrue(summary["direct_variability_latest_run_default_exact_match"])
+            self.assertEqual(summary["direct_variability_latest_run_qmd_order"], ["epsilon.md", "beta.md"])
+            self.assertEqual(summary["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
+            self.assertEqual(summary["direct_variability_latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
+            self.assertEqual(summary["direct_variability_latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
             self.assertFalse(
                 summary["direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"]
             )
@@ -11968,6 +11980,8 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(report["direct_variability_latest_run_bundle_label"], "run-b")
                 self.assertTrue(report["direct_variability_latest_run_default_exact_match"])
+                self.assertEqual(report["direct_variability_latest_run_qmd_order"], ["epsilon.md", "beta.md"])
+                self.assertEqual(report["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
                 self.assertEqual(
                     report["direct_variability_qmd_replay_matches_qmd_default_count"],
                     1,
@@ -12063,6 +12077,22 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_default_exact_match=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_order=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_order=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_replay_order=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_order=zeta.md,beta.md",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

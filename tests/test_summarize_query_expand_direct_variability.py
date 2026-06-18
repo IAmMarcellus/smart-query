@@ -171,6 +171,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             {
                 "bundle_label": "run-b",
                 "default_exact_match": True,
+                "qmd_order": ["epsilon.md", "beta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md"],
+                "qmd_replay_order": ["epsilon.md", "beta.md"],
+                "smart_query_replay_order": ["zeta.md", "beta.md"],
+                "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
@@ -180,6 +188,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertEqual(summary["latest_run_bundle_label"], "run-b")
         self.assertTrue(summary["latest_run_default_exact_match"])
+        self.assertEqual(summary["latest_run_qmd_order"], ["epsilon.md", "beta.md"])
+        self.assertEqual(summary["latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
+        self.assertEqual(summary["latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
+        self.assertEqual(summary["latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
         self.assertFalse(summary["latest_run_qmd_default_variant_seen_before_latest_run"])
         self.assertTrue(summary["latest_run_smart_query_default_variant_seen_before_latest_run"])
         self.assertFalse(summary["latest_run_default_pair_seen_before_latest_run"])
@@ -360,6 +372,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             {
                 "bundle_label": "1781763447022688990-1261739",
                 "default_exact_match": True,
+                "qmd_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_expansion_prelude": ["expand: retrieval"],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
@@ -414,6 +434,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             summary["latest_run_effect"]["classification"],
             "repeated_existing_mismatch_pair",
         )
+        self.assertEqual(summary["latest_run_effect"]["qmd_order"], ["epsilon.md", "alpha.md"])
+        self.assertEqual(summary["latest_run_effect"]["smart_query_order"], ["epsilon.md", "beta.md"])
         self.assertEqual(
             summary["latest_run_effect"]["discussion_value"],
             "repeats_existing_mismatch_branch",
