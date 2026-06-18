@@ -189,6 +189,16 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
+                "qmd_replay_matches_qmd_default": True,
+                "qmd_after_llm_cache_reset_matches_qmd_default": True,
+                "smart_query_replay_matches_qmd_default": False,
+                "smart_query_replay_lex_only_matches_qmd_default": False,
+                "smart_query_replay_vec_only_matches_qmd_default": True,
+                "qmd_replay_match_increases_qmd_default_count": True,
+                "qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                "smart_query_replay_match_increases_qmd_default_count": False,
+                "smart_query_replay_lex_only_match_increases_qmd_default_count": False,
+                "smart_query_replay_vec_only_match_increases_qmd_default_count": True,
                 "classification": "new_qmd_default_variant_against_existing_smart_query_default",
                 "discussion_value": "widens_qmd_branch_family",
             },
@@ -199,6 +209,24 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertEqual(summary["latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
         self.assertEqual(summary["latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
         self.assertEqual(summary["latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
+        self.assertTrue(summary["latest_run_qmd_replay_matches_qmd_default"])
+        self.assertTrue(summary["latest_run_qmd_replay_match_increases_qmd_default_count"])
+        self.assertTrue(summary["latest_run_qmd_after_llm_cache_reset_matches_qmd_default"])
+        self.assertTrue(
+            summary["latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count"]
+        )
+        self.assertFalse(summary["latest_run_smart_query_replay_matches_qmd_default"])
+        self.assertFalse(
+            summary["latest_run_smart_query_replay_match_increases_qmd_default_count"]
+        )
+        self.assertFalse(summary["latest_run_smart_query_replay_lex_only_matches_qmd_default"])
+        self.assertFalse(
+            summary["latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count"]
+        )
+        self.assertTrue(summary["latest_run_smart_query_replay_vec_only_matches_qmd_default"])
+        self.assertTrue(
+            summary["latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count"]
+        )
         self.assertFalse(summary["latest_run_qmd_default_variant_seen_before_latest_run"])
         self.assertTrue(summary["latest_run_smart_query_default_variant_seen_before_latest_run"])
         self.assertFalse(summary["latest_run_default_pair_seen_before_latest_run"])
@@ -208,6 +236,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertEqual(summary["latest_run_discussion_value"], "widens_qmd_branch_family")
         self.assertIn("latest_run_discussion_value=widens_qmd_branch_family", summary["summary"])
+        self.assertIn("latest_run_smart_query_replay_match_increase=False", summary["summary"])
 
     def test_render_human_summary_includes_qmd_expansion_prelude_evidence(self) -> None:
         summary = MODULE.summarize_reports(
@@ -320,6 +349,22 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertEqual(rendered["latest_run_bundle_label"], "run-b")
             self.assertFalse(rendered["latest_run_default_exact_match"])
+            self.assertTrue(rendered["latest_run_smart_query_replay_matches_qmd_default"])
+            self.assertTrue(
+                rendered["latest_run_smart_query_replay_match_increases_qmd_default_count"]
+            )
+            self.assertFalse(rendered["latest_run_smart_query_replay_lex_only_matches_qmd_default"])
+            self.assertFalse(
+                rendered[
+                    "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertTrue(rendered["latest_run_smart_query_replay_vec_only_matches_qmd_default"])
+            self.assertTrue(
+                rendered[
+                    "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count"
+                ]
+            )
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(written["status"], rendered["status"])
@@ -555,6 +600,104 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "widens_qmd_branch_family",
             )
 
+    def test_main_dedupes_overlapping_saved_summary_and_raw_bundle_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(run_a)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    str(run_a.parent),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["input_report_count"], 2)
+            self.assertEqual(rendered["duplicate_report_count"], 1)
+            self.assertEqual(rendered["run_count"], 1)
+            self.assertEqual(
+                [report["bundle_label"] for report in rendered["reports"]],
+                ["run-a"],
+            )
+            self.assertEqual(
+                rendered["reports"][0]["report_source_kind"],
+                "bundle_summary_json",
+            )
+
+    def test_main_dedupes_embedded_saved_summary_report_against_raw_bundle_input(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            embedded_report = MODULE.summarize_report(run_a)
+            embedded_report.pop("summary_json", None)
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [embedded_report],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    str(run_a.parent),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["input_report_count"], 2)
+            self.assertEqual(rendered["duplicate_report_count"], 1)
+            self.assertEqual(rendered["run_count"], 1)
+            self.assertEqual(
+                rendered["reports"][0]["report_source_kind"],
+                "bundle_summary_json",
+            )
+
     def test_expand_summary_inputs_rejects_saved_summary_without_report_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
@@ -667,6 +810,16 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
+                "qmd_replay_matches_qmd_default": True,
+                "qmd_after_llm_cache_reset_matches_qmd_default": True,
+                "smart_query_replay_matches_qmd_default": True,
+                "smart_query_replay_lex_only_matches_qmd_default": True,
+                "smart_query_replay_vec_only_matches_qmd_default": True,
+                "qmd_replay_match_increases_qmd_default_count": True,
+                "qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                "smart_query_replay_match_increases_qmd_default_count": True,
+                "smart_query_replay_lex_only_match_increases_qmd_default_count": True,
+                "smart_query_replay_vec_only_match_increases_qmd_default_count": True,
                 "classification": "new_qmd_default_variant_against_existing_smart_query_default",
                 "discussion_value": "widens_qmd_branch_family",
             },

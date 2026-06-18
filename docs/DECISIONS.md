@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-18 — Keep newest-run replay/default-alignment witnesses flattened in direct variability handoffs
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve the newest run's qmd replay / qmd after-reset / smart-query replay vs qmd-default match flags and whether each branch increased the qmd-default match count as root-level fields instead of leaving them only inside nested latest-run payloads.
+- Use those explicit witnesses to tell whether the newest rerun merely repeated a qmd-default-aligned branch or actually strengthened a smart-query-side runtime-retarget case before reopening live reruns or runtime work.
+
 ## 2026-06-17 — Preserve direct runtime-retarget posture as first-class evidence in recorded variability summaries
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - Once the direct variability helper can distinguish stable-slice outcomes, record its `runtime_retarget_posture`, `runtime_retarget_justified`, and `recommended_next_step` fields in downstream summaries instead of re-inferring them from prose later.

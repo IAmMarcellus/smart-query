@@ -26,6 +26,10 @@ OPTIONAL_SEQUENCE_FIELDS = (
     "qmd_expansion_prelude",
     "smart_query_expansion_prelude",
 )
+REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON = "bundle_summary_json"
+REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY = (
+    "saved_direct_variability_summary_report"
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -129,7 +133,10 @@ def summarize_saved_summary_report(
                 f"#{index} did not include embedded qmd_order/smart_query_order data or a "
                 f"summary_json path: {summary_source_path}"
             )
-        return summarize_report(resolved_summary_path)
+        summary = summarize_report(resolved_summary_path)
+        summary["report_source_kind"] = REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY
+        summary["source_summary_input"] = str(summary_source_path)
+        return summary
 
     bundle_label = report.get("bundle_label")
     if not isinstance(bundle_label, str) or not bundle_label.strip():
@@ -143,10 +150,12 @@ def summarize_saved_summary_report(
 
     summary: dict[str, Any] = {
         "summary_json": (
-            str(resolved_summary_path) if resolved_summary_path is not None else str(summary_source_path)
+            str(resolved_summary_path) if resolved_summary_path is not None else None
         ),
         "bundle_label": bundle_label.strip(),
         "label": report.get("label"),
+        "report_source_kind": REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY,
+        "source_summary_input": str(summary_source_path),
     }
     for output_key, _ in PRIMARY_ORDER_FIELDS:
         summary[output_key] = normalize_sequence(report.get(output_key))
@@ -215,6 +224,7 @@ def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
         "summary_json": str(summary_path),
         "bundle_label": summary_path.parent.name,
         "label": payload.get("label"),
+        "report_source_kind": REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON,
     }
     for output_key, payload_key in PRIMARY_ORDER_FIELDS:
         summary[output_key] = normalize_sequence(payload.get(payload_key))
@@ -222,6 +232,89 @@ def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
         summary[field] = normalize_sequence(payload.get(field))
     summary["default_exact_match"] = summary["qmd_order"] == summary["smart_query_order"]
     return summary
+
+
+def report_dedup_key(report: dict[str, Any]) -> tuple[Any, ...]:
+    bundle_label = str(report.get("bundle_label") or "").strip()
+    content_key = (
+        "content",
+        bundle_label,
+        tuple(report.get("qmd_order") or []),
+        tuple(report.get("smart_query_order") or []),
+        tuple(report.get("qmd_replay_order") or []),
+        tuple(report.get("smart_query_replay_order") or []),
+        tuple(report.get("smart_query_replay_lex_only_order") or []),
+        tuple(report.get("smart_query_replay_vec_only_order") or []),
+        tuple(report.get("qmd_after_llm_cache_reset_order") or []),
+        tuple(report.get("qmd_expansion_prelude") or []),
+    )
+    if bundle_label:
+        return content_key
+
+    summary_json = str(report.get("summary_json") or "").strip()
+    if summary_json:
+        return (
+            "summary_json",
+            str(pathlib.Path(summary_json).expanduser().resolve(strict=False)),
+        )
+    return content_key
+
+
+def report_source_priority(report: dict[str, Any]) -> int:
+    source_kind = str(report.get("report_source_kind") or "").strip()
+    if source_kind == REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON:
+        return 2
+    if source_kind == REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY:
+        return 1
+    return 0
+
+
+def report_richness_score(report: dict[str, Any]) -> int:
+    score = 0
+    for output_key, _ in PRIMARY_ORDER_FIELDS:
+        if report.get(output_key):
+            score += 1
+    for field in OPTIONAL_SEQUENCE_FIELDS:
+        if report.get(field):
+            score += 1
+    if str(report.get("summary_json") or "").strip():
+        score += 1
+    return score
+
+
+def should_replace_deduped_report(existing: dict[str, Any], candidate: dict[str, Any]) -> bool:
+    existing_priority = report_source_priority(existing)
+    candidate_priority = report_source_priority(candidate)
+    if candidate_priority != existing_priority:
+        return candidate_priority > existing_priority
+
+    existing_richness = report_richness_score(existing)
+    candidate_richness = report_richness_score(candidate)
+    if candidate_richness != existing_richness:
+        return candidate_richness > existing_richness
+
+    return True
+
+
+def dedupe_reports(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    deduped_reports: list[dict[str, Any]] = []
+    deduped_indexes: dict[tuple[Any, ...], int] = {}
+    duplicate_report_count = 0
+
+    for report in reports:
+        key = report_dedup_key(report)
+        existing_index = deduped_indexes.get(key)
+        if existing_index is None:
+            deduped_indexes[key] = len(deduped_reports)
+            deduped_reports.append(report)
+            continue
+
+        duplicate_report_count += 1
+        existing_report = deduped_reports[existing_index]
+        if should_replace_deduped_report(existing_report, report):
+            deduped_reports[existing_index] = report
+
+    return deduped_reports, duplicate_report_count
 
 
 def order_reports_for_analysis(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
@@ -494,6 +587,17 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     latest_pair = (tuple(latest_qmd_order), tuple(latest_smart_query_order))
 
     if len(reports) == 1:
+        qmd_replay_matches_qmd_default = latest_qmd_replay_order == latest_qmd_order
+        qmd_after_llm_cache_reset_matches_qmd_default = (
+            latest_qmd_after_llm_cache_reset_order == latest_qmd_order
+        )
+        smart_query_replay_matches_qmd_default = latest_smart_query_replay_order == latest_qmd_order
+        smart_query_replay_lex_only_matches_qmd_default = (
+            latest_smart_query_replay_lex_only_order == latest_qmd_order
+        )
+        smart_query_replay_vec_only_matches_qmd_default = (
+            latest_smart_query_replay_vec_only_order == latest_qmd_order
+        )
         return {
             "bundle_label": latest.get("bundle_label"),
             "default_exact_match": latest.get("default_exact_match"),
@@ -508,6 +612,16 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
             "qmd_default_variant_seen_before_latest_run": False,
             "smart_query_default_variant_seen_before_latest_run": False,
             "default_pair_seen_before_latest_run": False,
+            "qmd_replay_matches_qmd_default": qmd_replay_matches_qmd_default,
+            "qmd_after_llm_cache_reset_matches_qmd_default": qmd_after_llm_cache_reset_matches_qmd_default,
+            "smart_query_replay_matches_qmd_default": smart_query_replay_matches_qmd_default,
+            "smart_query_replay_lex_only_matches_qmd_default": smart_query_replay_lex_only_matches_qmd_default,
+            "smart_query_replay_vec_only_matches_qmd_default": smart_query_replay_vec_only_matches_qmd_default,
+            "qmd_replay_match_increases_qmd_default_count": qmd_replay_matches_qmd_default,
+            "qmd_after_llm_cache_reset_match_increases_qmd_default_count": qmd_after_llm_cache_reset_matches_qmd_default,
+            "smart_query_replay_match_increases_qmd_default_count": smart_query_replay_matches_qmd_default,
+            "smart_query_replay_lex_only_match_increases_qmd_default_count": smart_query_replay_lex_only_matches_qmd_default,
+            "smart_query_replay_vec_only_match_increases_qmd_default_count": smart_query_replay_vec_only_matches_qmd_default,
             "classification": "baseline_only",
             "discussion_value": "need_another_run_before_classifying_latest_effect",
         }
@@ -525,6 +639,17 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
     qmd_seen_before = tuple(latest_qmd_order) in prior_qmd_variants
     smart_query_seen_before = tuple(latest_smart_query_order) in prior_smart_query_variants
     pair_seen_before = latest_pair in prior_pairs
+    qmd_replay_matches_qmd_default = latest_qmd_replay_order == latest_qmd_order
+    qmd_after_llm_cache_reset_matches_qmd_default = (
+        latest_qmd_after_llm_cache_reset_order == latest_qmd_order
+    )
+    smart_query_replay_matches_qmd_default = latest_smart_query_replay_order == latest_qmd_order
+    smart_query_replay_lex_only_matches_qmd_default = (
+        latest_smart_query_replay_lex_only_order == latest_qmd_order
+    )
+    smart_query_replay_vec_only_matches_qmd_default = (
+        latest_smart_query_replay_vec_only_order == latest_qmd_order
+    )
 
     if not qmd_seen_before and not smart_query_seen_before:
         classification = "new_qmd_and_smart_query_default_variants"
@@ -560,6 +685,16 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         "qmd_default_variant_seen_before_latest_run": qmd_seen_before,
         "smart_query_default_variant_seen_before_latest_run": smart_query_seen_before,
         "default_pair_seen_before_latest_run": pair_seen_before,
+        "qmd_replay_matches_qmd_default": qmd_replay_matches_qmd_default,
+        "qmd_after_llm_cache_reset_matches_qmd_default": qmd_after_llm_cache_reset_matches_qmd_default,
+        "smart_query_replay_matches_qmd_default": smart_query_replay_matches_qmd_default,
+        "smart_query_replay_lex_only_matches_qmd_default": smart_query_replay_lex_only_matches_qmd_default,
+        "smart_query_replay_vec_only_matches_qmd_default": smart_query_replay_vec_only_matches_qmd_default,
+        "qmd_replay_match_increases_qmd_default_count": qmd_replay_matches_qmd_default,
+        "qmd_after_llm_cache_reset_match_increases_qmd_default_count": qmd_after_llm_cache_reset_matches_qmd_default,
+        "smart_query_replay_match_increases_qmd_default_count": smart_query_replay_matches_qmd_default,
+        "smart_query_replay_lex_only_match_increases_qmd_default_count": smart_query_replay_lex_only_matches_qmd_default,
+        "smart_query_replay_vec_only_match_increases_qmd_default_count": smart_query_replay_vec_only_matches_qmd_default,
         "classification": classification,
         "discussion_value": discussion_value,
     }
@@ -568,6 +703,9 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
 def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     if not reports:
         raise ValueError("expected at least one report")
+
+    input_report_count = len(reports)
+    reports, duplicate_report_count = dedupe_reports(reports)
 
     reports, report_ordering_strategy = order_reports_for_analysis(reports)
 
@@ -624,6 +762,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
 
     summary = {
         "label_set": labels,
+        "input_report_count": input_report_count,
+        "duplicate_report_count": duplicate_report_count,
         "run_count": len(reports),
         "report_ordering_strategy": report_ordering_strategy,
         "status": status,
@@ -669,6 +809,36 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_default_pair_seen_before_latest_run": latest_run_effect.get(
             "default_pair_seen_before_latest_run"
         ),
+        "latest_run_qmd_replay_matches_qmd_default": latest_run_effect.get(
+            "qmd_replay_matches_qmd_default"
+        ),
+        "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": latest_run_effect.get(
+            "qmd_after_llm_cache_reset_matches_qmd_default"
+        ),
+        "latest_run_smart_query_replay_matches_qmd_default": latest_run_effect.get(
+            "smart_query_replay_matches_qmd_default"
+        ),
+        "latest_run_smart_query_replay_lex_only_matches_qmd_default": latest_run_effect.get(
+            "smart_query_replay_lex_only_matches_qmd_default"
+        ),
+        "latest_run_smart_query_replay_vec_only_matches_qmd_default": latest_run_effect.get(
+            "smart_query_replay_vec_only_matches_qmd_default"
+        ),
+        "latest_run_qmd_replay_match_increases_qmd_default_count": latest_run_effect.get(
+            "qmd_replay_match_increases_qmd_default_count"
+        ),
+        "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": latest_run_effect.get(
+            "qmd_after_llm_cache_reset_match_increases_qmd_default_count"
+        ),
+        "latest_run_smart_query_replay_match_increases_qmd_default_count": latest_run_effect.get(
+            "smart_query_replay_match_increases_qmd_default_count"
+        ),
+        "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": latest_run_effect.get(
+            "smart_query_replay_lex_only_match_increases_qmd_default_count"
+        ),
+        "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": latest_run_effect.get(
+            "smart_query_replay_vec_only_match_increases_qmd_default_count"
+        ),
         "latest_run_classification": latest_run_effect.get("classification"),
         "latest_run_discussion_value": latest_run_effect.get("discussion_value"),
         "qmd_replay_order_variants": qmd_replay_variants,
@@ -695,8 +865,11 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         f"qmd_replay_matches={qmd_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_matches={smart_query_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}; "
+        f"duplicate_reports={duplicate_report_count}; "
         f"stable_pool_diagnosis={stable_pool_diagnosis}; "
         f"latest_run_discussion_value={latest_run_effect['discussion_value']}; "
+        "latest_run_smart_query_replay_match_increase="
+        f"{latest_run_effect['smart_query_replay_match_increases_qmd_default_count']}; "
         f"runtime_retarget_posture={runtime_retarget['posture']}"
     )
     return summary
@@ -708,6 +881,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"status: {summary['status']}",
         f"labels: {', '.join(summary.get('label_set') or []) or '<none>'}",
         f"runs: {summary['run_count']}",
+        (
+            "duplicate reports removed: "
+            f"{summary.get('duplicate_report_count', 0)}"
+        ),
         (
             "default exact matches: "
             f"{summary['exact_match_count']}/{summary['run_count']}"
@@ -797,6 +974,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     lines.append(
         "latest run qmd expansion prelude: "
         f"{json.dumps(summary.get('latest_run_qmd_expansion_prelude') or [], ensure_ascii=False)}"
+    )
+    lines.append(
+        "latest run smart-query replay matches qmd default: "
+        f"{summary.get('latest_run_smart_query_replay_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_smart_query_replay_match_increases_qmd_default_count', 'unavailable')}"
     )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:

@@ -11790,11 +11790,31 @@ class MainFlowTests(unittest.TestCase):
                             "qmd_default_variant_seen_before_latest_run": False,
                             "smart_query_default_variant_seen_before_latest_run": True,
                             "default_pair_seen_before_latest_run": False,
+                            "qmd_replay_matches_qmd_default": True,
+                            "qmd_after_llm_cache_reset_matches_qmd_default": True,
+                            "smart_query_replay_matches_qmd_default": False,
+                            "smart_query_replay_lex_only_matches_qmd_default": True,
+                            "smart_query_replay_vec_only_matches_qmd_default": True,
+                            "qmd_replay_match_increases_qmd_default_count": True,
+                            "qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                            "smart_query_replay_match_increases_qmd_default_count": False,
+                            "smart_query_replay_lex_only_match_increases_qmd_default_count": True,
+                            "smart_query_replay_vec_only_match_increases_qmd_default_count": True,
                             "classification": "new_qmd_default_variant_against_existing_smart_query_default",
                             "discussion_value": "widens_qmd_branch_family",
                         },
+                        "latest_run_qmd_replay_matches_qmd_default": True,
+                        "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": True,
+                        "latest_run_smart_query_replay_matches_qmd_default": False,
+                        "latest_run_smart_query_replay_lex_only_matches_qmd_default": True,
+                        "latest_run_smart_query_replay_vec_only_matches_qmd_default": True,
+                        "latest_run_qmd_replay_match_increases_qmd_default_count": True,
+                        "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                        "latest_run_smart_query_replay_match_increases_qmd_default_count": False,
+                        "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": True,
+                        "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": True,
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
-                        "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2; latest_run_discussion_value=widens_qmd_branch_family",
+                        "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2; latest_run_discussion_value=widens_qmd_branch_family; latest_run_smart_query_replay_match_increase=False; runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
                         "reports": [
                             {"bundle_label": "run-a"},
                             {"bundle_label": "run-b"},
@@ -11933,6 +11953,50 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(summary["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
             self.assertEqual(summary["direct_variability_latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
             self.assertEqual(summary["direct_variability_latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
+            self.assertTrue(summary["direct_variability_latest_run_qmd_replay_matches_qmd_default"])
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertFalse(
+                summary["direct_variability_latest_run_smart_query_replay_matches_qmd_default"]
+            )
+            self.assertFalse(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default"
+                ]
+            )
+            self.assertTrue(
+                summary[
+                    "direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count"
+                ]
+            )
             self.assertEqual(
                 summary["direct_variability_latest_run_qmd_expansion_prelude"],
                 ["expand: retrieval"],
@@ -12004,6 +12068,19 @@ class MainFlowTests(unittest.TestCase):
                 self.assertTrue(report["direct_variability_latest_run_default_exact_match"])
                 self.assertEqual(report["direct_variability_latest_run_qmd_order"], ["epsilon.md", "beta.md"])
                 self.assertEqual(report["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
+                self.assertFalse(
+                    report["direct_variability_latest_run_smart_query_replay_matches_qmd_default"]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default"
+                    ]
+                )
                 self.assertEqual(
                     report["direct_variability_qmd_replay_matches_qmd_default_count"],
                     1,
@@ -12119,6 +12196,46 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_smart_query_replay_order=zeta.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_replay_matches_qmd_default=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_matches_qmd_default=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count=False",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count=True",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count=True",
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
