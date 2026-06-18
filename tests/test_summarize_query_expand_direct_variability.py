@@ -395,6 +395,68 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(rendered["latest_run_bundle_label"], "run-a")
             self.assertTrue(rendered["latest_run_default_exact_match"])
 
+    def test_main_saved_direct_variability_summary_json_reorders_numeric_bundle_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_newer = self.write_summary(
+                root,
+                "1781763447022688990-1261739",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            run_older = self.write_summary(
+                root,
+                "1781763136585479729-1257362",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(run_newer)},
+                            {"summary_json": str(run_older)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["report_ordering_strategy"], "bundle_label_sequence_ascending")
+            self.assertEqual(
+                [report["bundle_label"] for report in rendered["reports"]],
+                ["1781763136585479729-1257362", "1781763447022688990-1261739"],
+            )
+            self.assertEqual(
+                rendered["latest_run_bundle_label"],
+                "1781763447022688990-1261739",
+            )
+            self.assertTrue(rendered["latest_run_default_exact_match"])
+            self.assertEqual(
+                rendered["latest_run_discussion_value"],
+                "widens_qmd_branch_family",
+            )
+
     def test_expand_summary_inputs_rejects_saved_summary_without_report_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
