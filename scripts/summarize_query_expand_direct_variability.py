@@ -313,6 +313,68 @@ def count_reference_matches(
     )
 
 
+def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    latest = reports[-1]
+    latest_qmd_order = list(latest.get("qmd_order") or [])
+    latest_smart_query_order = list(latest.get("smart_query_order") or [])
+    latest_pair = (tuple(latest_qmd_order), tuple(latest_smart_query_order))
+
+    if len(reports) == 1:
+        return {
+            "bundle_label": latest.get("bundle_label"),
+            "default_exact_match": latest.get("default_exact_match"),
+            "qmd_default_variant_seen_before_latest_run": False,
+            "smart_query_default_variant_seen_before_latest_run": False,
+            "default_pair_seen_before_latest_run": False,
+            "classification": "baseline_only",
+            "discussion_value": "need_another_run_before_classifying_latest_effect",
+        }
+
+    prior_reports = reports[:-1]
+    prior_qmd_variants = {tuple(report.get("qmd_order") or []) for report in prior_reports}
+    prior_smart_query_variants = {
+        tuple(report.get("smart_query_order") or []) for report in prior_reports
+    }
+    prior_pairs = {
+        (tuple(report.get("qmd_order") or []), tuple(report.get("smart_query_order") or []))
+        for report in prior_reports
+    }
+
+    qmd_seen_before = tuple(latest_qmd_order) in prior_qmd_variants
+    smart_query_seen_before = tuple(latest_smart_query_order) in prior_smart_query_variants
+    pair_seen_before = latest_pair in prior_pairs
+
+    if not qmd_seen_before and not smart_query_seen_before:
+        classification = "new_qmd_and_smart_query_default_variants"
+        discussion_value = "shared_variability_new_on_both_sides"
+    elif not qmd_seen_before:
+        classification = "new_qmd_default_variant_against_existing_smart_query_default"
+        discussion_value = "widens_qmd_branch_family"
+    elif not smart_query_seen_before:
+        classification = "new_smart_query_default_variant_against_existing_qmd_default"
+        discussion_value = "introduces_new_smart_query_branch_family"
+    elif pair_seen_before:
+        if latest.get("default_exact_match"):
+            classification = "repeated_existing_exact_match_pair"
+            discussion_value = "repeats_existing_exact_match_branch"
+        else:
+            classification = "repeated_existing_mismatch_pair"
+            discussion_value = "repeats_existing_mismatch_branch"
+    else:
+        classification = "new_qmd_smart_query_pairing_from_existing_branch_families"
+        discussion_value = "recombines_existing_branch_families_without_new_variant"
+
+    return {
+        "bundle_label": latest.get("bundle_label"),
+        "default_exact_match": latest.get("default_exact_match"),
+        "qmd_default_variant_seen_before_latest_run": qmd_seen_before,
+        "smart_query_default_variant_seen_before_latest_run": smart_query_seen_before,
+        "default_pair_seen_before_latest_run": pair_seen_before,
+        "classification": classification,
+        "discussion_value": discussion_value,
+    }
+
+
 def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     if not reports:
         raise ValueError("expected at least one report")
@@ -366,6 +428,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         run_count=len(reports),
         stable_pool_relation=stable_pool_relation,
     )
+    latest_run_effect = summarize_latest_run_effect(reports)
 
     summary = {
         "label_set": labels,
@@ -387,6 +450,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "runtime_retarget_justified": runtime_retarget["runtime_retarget_justified"],
         "safe_to_call_slice_stable": runtime_retarget["safe_to_call_slice_stable"],
         "recommended_next_step": runtime_retarget["recommended_next_step"],
+        "latest_run_effect": latest_run_effect,
         "qmd_replay_order_variants": qmd_replay_variants,
         "smart_query_replay_order_variants": smart_query_replay_variants,
         "smart_query_replay_lex_only_order_variants": smart_query_replay_lex_only_variants,
@@ -412,6 +476,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         f"smart_query_replay_matches={smart_query_replay_match_count}/{len(reports)}; "
         f"smart_query_replay_vec_matches={smart_query_replay_vec_only_match_count}/{len(reports)}; "
         f"stable_pool_diagnosis={stable_pool_diagnosis}; "
+        f"latest_run_discussion_value={latest_run_effect['discussion_value']}; "
         f"runtime_retarget_posture={runtime_retarget['posture']}"
     )
     return summary
@@ -471,6 +536,13 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary['smart_query_replay_vec_only_matches_qmd_default_count']}/{summary['run_count']}"
         ),
     ]
+    latest_run_effect = summary.get("latest_run_effect") or {}
+    lines.append(
+        "latest run effect: "
+        f"{latest_run_effect.get('classification', 'unavailable')}"
+        " / "
+        f"{latest_run_effect.get('discussion_value', 'unavailable')}"
+    )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:
         outside_pool = relation.get("qmd_documents_outside_stable_reference_pool") or []

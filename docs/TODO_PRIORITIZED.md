@@ -36,6 +36,10 @@
     - the refreshed 8-run candidate-limit summary at `/tmp/sq-20260618T0502Z-direct-candidate-limit-variability-summary.json` now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=3/8`, `qmd_replay_matches=3/8`, `smart_query_replay_matches=0/8`, `smart_query_replay_lex_only_matches=1/8`, and `smart_query_replay_vec_only_matches=1/8`.
     - the keep-runtime-fixed posture held exactly where it mattered: `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, and `safe_to_call_slice_stable=false`.
     - Result: candidate-limit still does not converge on one stable smart-query-side miss; the sample instead widened to a fifth qmd-only default head family (`epsilon.md, zeta.md`) while smart-query default stayed fixed at `epsilon.md, beta.md`.
+  - Fresh 2026-06-18 05:45 UTC tooling follow-through turned that same decision boundary into one quicker downstream read without changing runtime:
+    - `scripts/summarize_query_expand_direct_variability.py` now emits `latest_run_effect` plus `latest_run_discussion_value` inside the summary text, distinguishing whether the newest rerun widened qmd's branch family, repeated an existing mismatch branch, or introduced smart-query-side instability.
+    - `scripts/refresh_query_expand_broader_family_from_live_guard.py` now carries that latest-run signal through to the recorded summary and mirrors `direct_variability_latest_run_discussion_value` to stdout beside the existing runtime-posture and stable-slice flags.
+    - Result: downstream direct-parity review can now tell, without reopening nested report lists, whether the newest rerun merely widened qmd drift (`widens_qmd_branch_family`) or actually repeated a mismatch family worth escalating.
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -44,8 +48,8 @@
 ## NEXT
 
 1. **Turn the direct seam into a reproducible call**
-   - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the stable-pool diagnosis, runtime-retarget posture, `safe_to_call_slice_stable`, recommended-next-step field, and variant-frequency fields.
-   - Re-run candidate-limit only if a genuinely new qmd/default or replay branch shape appears; the current 8-run summary already points most strongly at qmd-side drift.
+   - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the stable-pool diagnosis, runtime-retarget posture, `safe_to_call_slice_stable`, `latest_run_effect`, `latest_run_discussion_value`, recommended-next-step field, and variant-frequency fields.
+   - Re-run candidate-limit only if a genuinely new qmd/default or replay branch shape appears; the current 8-run summary already points most strongly at qmd-side drift, and its newest-run call should read as `widens_qmd_branch_family` rather than a repeatable smart-query-side miss.
    - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 9-run summary leaves that signal at just `1/9`.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.
 

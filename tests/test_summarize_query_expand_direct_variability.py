@@ -165,6 +165,19 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertFalse(summary["runtime_retarget_justified"])
         self.assertFalse(summary["safe_to_call_slice_stable"])
         self.assertIn("only rerun if a genuinely new qmd branch shape appears", summary["recommended_next_step"])
+        self.assertEqual(
+            summary["latest_run_effect"],
+            {
+                "bundle_label": "run-b",
+                "default_exact_match": True,
+                "qmd_default_variant_seen_before_latest_run": False,
+                "smart_query_default_variant_seen_before_latest_run": True,
+                "default_pair_seen_before_latest_run": False,
+                "classification": "new_qmd_default_variant_against_existing_smart_query_default",
+                "discussion_value": "widens_qmd_branch_family",
+            },
+        )
+        self.assertIn("latest_run_discussion_value=widens_qmd_branch_family", summary["summary"])
 
     def test_main_accepts_bundle_directories_and_writes_json(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -224,6 +237,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertIn(
                 "stable smart-query-side mismatch family starts repeating",
                 rendered["recommended_next_step"],
+            )
+            self.assertEqual(
+                rendered["latest_run_effect"]["discussion_value"],
+                "widens_qmd_branch_family",
             )
             self.assertTrue(output_path.exists())
             written = json.loads(output_path.read_text(encoding="utf-8"))
@@ -321,6 +338,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertTrue(summary["runtime_retarget_justified"])
         self.assertFalse(summary["safe_to_call_slice_stable"])
         self.assertIn("Investigate the stable same-mismatch slice", summary["recommended_next_step"])
+        self.assertEqual(
+            summary["latest_run_effect"]["classification"],
+            "repeated_existing_mismatch_pair",
+        )
+        self.assertEqual(
+            summary["latest_run_effect"]["discussion_value"],
+            "repeats_existing_mismatch_branch",
+        )
 
 
 if __name__ == "__main__":
