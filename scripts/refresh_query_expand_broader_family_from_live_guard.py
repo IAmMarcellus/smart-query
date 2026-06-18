@@ -6216,17 +6216,18 @@ def resolve_direct_variability_inputs(
     if requested_direct_variability_inputs:
         return list(requested_direct_variability_inputs), "explicit"
 
+    missing_saved_summary_message: str | None = None
     prior_direct_variability_summary_json = str(
         prior_family_report.get("direct_variability_summary_json") or ""
     ).strip()
     if prior_direct_variability_summary_json:
         candidate = pathlib.Path(prior_direct_variability_summary_json).expanduser().resolve()
-        if not candidate.exists():
-            raise FileNotFoundError(
-                "prior family report recorded direct_variability_summary_json "
-                f"{candidate}, but that path no longer exists; pass --direct-variability-summaries explicitly or rebuild the checked direct-variability summary"
-            )
-        return [str(candidate)], "prior_family_report.direct_variability_summary_json"
+        if candidate.exists():
+            return [str(candidate)], "prior_family_report.direct_variability_summary_json"
+        missing_saved_summary_message = (
+            "prior family report recorded direct_variability_summary_json "
+            f"{candidate}, but that path no longer exists"
+        )
 
     prior_direct_variability_inputs = prior_family_report.get("direct_variability_inputs")
     if isinstance(prior_direct_variability_inputs, list):
@@ -6246,7 +6247,18 @@ def resolve_direct_variability_inputs(
                 )
             resolved_inputs.append(str(candidate))
         if resolved_inputs:
+            if missing_saved_summary_message is not None:
+                return (
+                    resolved_inputs,
+                    "prior_family_report.direct_variability_inputs_fallback_after_missing_direct_variability_summary_json",
+                )
             return resolved_inputs, "prior_family_report.direct_variability_inputs"
+
+    if missing_saved_summary_message is not None:
+        raise FileNotFoundError(
+            missing_saved_summary_message
+            + "; pass --direct-variability-summaries explicitly, restore the saved summary, or rebuild the checked direct-variability inputs"
+        )
 
     return [], "default_empty"
 

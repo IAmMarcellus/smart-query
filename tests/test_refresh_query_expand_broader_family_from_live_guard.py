@@ -12234,6 +12234,109 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(report["direct_variability_command"], observed_direct_variability_argv)
 
+    def test_main_falls_back_to_prior_direct_variability_inputs_when_saved_summary_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            missing_saved_direct_summary = root / "missing-direct-variability-summary.json"
+            run_a = write_direct_variability_summary(
+                root,
+                "run-a",
+                label="broader standalone expand candidate-limit",
+                qmd_order=["epsilon.md", "alpha.md"],
+                smart_query_order=["epsilon.md", "beta.md"],
+            )
+            run_b = write_direct_variability_summary(
+                root,
+                "run-b",
+                label="broader standalone expand candidate-limit",
+                qmd_order=["epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md"],
+            )
+            prior_family = root / "prior-family.json"
+            prior_family.write_text(
+                json.dumps(
+                    {
+                        "direct_variability_summary_json": str(missing_saved_direct_summary),
+                        "direct_variability_inputs": [str(run_a.parent), str(run_b.parent)],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rebuild_script = root / "rebuild.py"
+            rebuild_script.write_text("# stub\n", encoding="utf-8")
+            output_prefix = root / "artifacts" / "sq-refresh"
+
+            live_guard = subprocess.CompletedProcess(
+                args=["cargo"],
+                returncode=0,
+                stdout=(
+                    "replay-aware artifact bundle: /tmp/query-expand-side-by-side/1778485829212727259-4064885\n"
+                ),
+                stderr="",
+            )
+            rebuild = subprocess.CompletedProcess(args=["python3"], returncode=0, stdout="", stderr="")
+            observed_direct_variability_argv: list[str] = []
+
+            def run_side_effect(*args, **kwargs):
+                argv = args[0]
+                if argv and argv[0] == "cargo":
+                    return live_guard
+                if argv and len(argv) > 1 and str(argv[1]).endswith("summarize_query_expand_direct_variability.py"):
+                    observed_direct_variability_argv[:] = argv
+                    write_json_target = pathlib.Path(argv[argv.index("--write-json") + 1])
+                    direct_payload = {
+                        "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+                        "run_count": 2,
+                        "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
+                        "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; exact_matches=1/2",
+                        "reports": [{"bundle_label": "run-a"}, {"bundle_label": "run-b"}],
+                    }
+                    write_json_target.parent.mkdir(parents=True, exist_ok=True)
+                    write_json_target.write_text(json.dumps(direct_payload) + "\n", encoding="utf-8")
+                    return subprocess.CompletedProcess(
+                        args=argv,
+                        returncode=0,
+                        stdout=json.dumps(direct_payload),
+                        stderr="",
+                    )
+                write_stub_rebuilt_reports(output_prefix)
+                return rebuild
+
+            with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
+                argv = [
+                    "refresh",
+                    str(prior_family),
+                    str(output_prefix),
+                    "--rebuild-script",
+                    str(rebuild_script),
+                ]
+                with mock.patch.object(MODULE.sys, "argv", argv):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            self.assertNotIn(str(missing_saved_direct_summary), observed_direct_variability_argv)
+            self.assertIn(str(run_a.parent), observed_direct_variability_argv)
+            self.assertIn(str(run_b.parent), observed_direct_variability_argv)
+
+            _, _, summary_path = MODULE.build_transcript_paths(output_prefix)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            pair_json, family_json, reread_json = MODULE.build_report_paths(output_prefix)
+
+            self.assertEqual(summary["direct_variability_inputs"], [str(run_a.parent), str(run_b.parent)])
+            self.assertEqual(
+                summary["direct_variability_inputs_source"],
+                "prior_family_report.direct_variability_inputs_fallback_after_missing_direct_variability_summary_json",
+            )
+            self.assertEqual(summary["direct_variability_command"], observed_direct_variability_argv)
+            for report_path in (pair_json, family_json, reread_json):
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual(report["direct_variability_inputs"], [str(run_a.parent), str(run_b.parent)])
+                self.assertEqual(
+                    report["direct_variability_inputs_source"],
+                    "prior_family_report.direct_variability_inputs_fallback_after_missing_direct_variability_summary_json",
+                )
+                self.assertEqual(report["direct_variability_command"], observed_direct_variability_argv)
+
     def test_main_propagates_discovered_bundle_metadata_into_rebuilt_reports(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
