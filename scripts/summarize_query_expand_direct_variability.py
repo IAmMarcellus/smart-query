@@ -38,7 +38,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "summary_inputs",
         nargs="+",
-        help="summary.json paths or side-by-side bundle directories that contain summary.json",
+        help=(
+            "summary.json paths, saved direct-variability summary JSON files, or side-by-side "
+            "bundle directories that contain summary.json"
+        ),
     )
     parser.add_argument("--json", action="store_true", help="Print JSON instead of human summary")
     parser.add_argument("--write-json", help="Also write the JSON summary to this path")
@@ -62,6 +65,35 @@ def resolve_summary_path(raw_path: str) -> pathlib.Path:
     if candidate.is_dir():
         candidate = candidate / DEFAULT_SUMMARY_NAME
     return candidate
+
+
+def expand_summary_inputs(raw_inputs: list[str]) -> list[pathlib.Path]:
+    expanded_paths: list[pathlib.Path] = []
+    for raw_input in raw_inputs:
+        candidate = resolve_summary_path(raw_input)
+        if candidate.is_file():
+            payload = read_json(candidate)
+            if isinstance(payload, dict) and isinstance(payload.get("reports"), list):
+                reports = payload["reports"]
+                if not reports:
+                    raise ValueError(
+                        f"direct variability summary did not include any reports: {candidate}"
+                    )
+                for index, report in enumerate(reports, start=1):
+                    if not isinstance(report, dict):
+                        raise ValueError(
+                            f"direct variability summary report #{index} was not an object: {candidate}"
+                        )
+                    summary_json = report.get("summary_json")
+                    if not isinstance(summary_json, str) or not summary_json.strip():
+                        raise ValueError(
+                            "direct variability summary report "
+                            f"#{index} did not include a summary_json path: {candidate}"
+                        )
+                    expanded_paths.append(resolve_summary_path(summary_json))
+                continue
+        expanded_paths.append(candidate)
+    return expanded_paths
 
 
 def normalize_sequence(value: Any) -> list[str]:
@@ -698,7 +730,7 @@ def render_human_summary(summary: dict[str, Any]) -> str:
 
 def main() -> int:
     args = parse_args()
-    reports = [summarize_report(resolve_summary_path(raw_path)) for raw_path in args.summary_inputs]
+    reports = [summarize_report(path) for path in expand_summary_inputs(args.summary_inputs)]
     summary = summarize_reports(reports)
 
     if args.write_json:

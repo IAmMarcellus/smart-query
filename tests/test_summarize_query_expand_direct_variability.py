@@ -336,6 +336,77 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 ["run-a", "run-b"],
             )
 
+    def test_main_accepts_saved_direct_variability_summary_json(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            run_b = self.write_summary(
+                root,
+                "run-b",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(run_b)},
+                            {"summary_json": str(run_a)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["report_ordering_strategy"], "input_order")
+            self.assertEqual(
+                [report["bundle_label"] for report in rendered["reports"]],
+                ["run-b", "run-a"],
+            )
+            self.assertEqual(
+                rendered["status"],
+                "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
+            )
+            self.assertEqual(rendered["latest_run_bundle_label"], "run-a")
+            self.assertTrue(rendered["latest_run_default_exact_match"])
+
+    def test_expand_summary_inputs_rejects_saved_summary_without_report_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps({"status": "placeholder", "reports": [{}]}),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "did not include a summary_json path"):
+                MODULE.expand_summary_inputs([str(saved_summary_path)])
+
     def test_summarize_reports_can_mark_stable_exact_match(self) -> None:
         reports = [
             {
