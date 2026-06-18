@@ -11732,6 +11732,12 @@ class MainFlowTests(unittest.TestCase):
                     direct_payload = {
                         "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
                         "run_count": 2,
+                        "report_source_kinds": ["bundle_summary_json"],
+                        "report_source_kind_counts": [
+                            {"report_source_kind": "bundle_summary_json", "count": 2}
+                        ],
+                        "saved_summary_inputs": [],
+                        "saved_summary_input_count": 0,
                         "qmd_default_order_relation": "changed",
                         "smart_query_default_order_relation": "stable",
                         "exact_match_count": 1,
@@ -11813,6 +11819,8 @@ class MainFlowTests(unittest.TestCase):
                             "classification": "new_qmd_default_variant_against_existing_smart_query_default",
                             "discussion_value": "widens_qmd_branch_family",
                         },
+                        "latest_run_report_source_kind": "bundle_summary_json",
+                        "latest_run_source_summary_input": None,
                         "latest_run_qmd_replay_matches_qmd_default": True,
                         "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": True,
                         "latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": True,
@@ -11884,6 +11892,21 @@ class MainFlowTests(unittest.TestCase):
                 summary["direct_variability_summary_json"],
                 str(direct_variability_path),
             )
+            self.assertEqual(
+                summary["direct_variability_report_source_kinds"],
+                ["bundle_summary_json"],
+            )
+            self.assertEqual(
+                summary["direct_variability_report_source_kind_counts"],
+                [{"report_source_kind": "bundle_summary_json", "count": 2}],
+            )
+            self.assertEqual(summary["direct_variability_saved_summary_inputs"], [])
+            self.assertEqual(summary["direct_variability_saved_summary_input_count"], 0)
+            self.assertEqual(
+                summary["direct_variability_latest_run_report_source_kind"],
+                "bundle_summary_json",
+            )
+            self.assertIsNone(summary["direct_variability_latest_run_source_summary_input"])
             self.assertEqual(
                 summary["direct_variability_status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
@@ -12106,6 +12129,21 @@ class MainFlowTests(unittest.TestCase):
                     report["direct_variability_summary_json"],
                     str(direct_variability_path),
                 )
+                self.assertEqual(
+                    report["direct_variability_report_source_kinds"],
+                    ["bundle_summary_json"],
+                )
+                self.assertEqual(
+                    report["direct_variability_report_source_kind_counts"],
+                    [{"report_source_kind": "bundle_summary_json", "count": 2}],
+                )
+                self.assertEqual(report["direct_variability_saved_summary_inputs"], [])
+                self.assertEqual(report["direct_variability_saved_summary_input_count"], 0)
+                self.assertEqual(
+                    report["direct_variability_latest_run_report_source_kind"],
+                    "bundle_summary_json",
+                )
+                self.assertIsNone(report["direct_variability_latest_run_source_summary_input"])
                 self.assertEqual(
                     report["direct_variability_run_count"],
                     2,
@@ -12389,6 +12427,22 @@ class MainFlowTests(unittest.TestCase):
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                "direct_variability_report_source_kinds=bundle_summary_json",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_report_source_kind_counts=[{"report_source_kind": "bundle_summary_json", "count": 2}]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_saved_summary_input_count=0",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_latest_run_report_source=bundle_summary_json",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_recommended_next_step=Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
                 stdout_buffer.getvalue(),
             )
@@ -12432,6 +12486,17 @@ class MainFlowTests(unittest.TestCase):
                     direct_payload = {
                         "status": "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
                         "run_count": 1,
+                        "report_source_kinds": ["saved_direct_variability_summary_report"],
+                        "report_source_kind_counts": [
+                            {
+                                "report_source_kind": "saved_direct_variability_summary_report",
+                                "count": 1,
+                            }
+                        ],
+                        "saved_summary_inputs": [str(saved_direct_summary)],
+                        "saved_summary_input_count": 1,
+                        "latest_run_report_source_kind": "saved_direct_variability_summary_report",
+                        "latest_run_source_summary_input": str(saved_direct_summary),
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first.",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; exact_matches=0/1",
                         "reports": [{"bundle_label": "saved-run"}],
@@ -12447,6 +12512,7 @@ class MainFlowTests(unittest.TestCase):
                 write_stub_rebuilt_reports(output_prefix)
                 return rebuild
 
+            stdout_buffer = io.StringIO()
             with mock.patch.object(MODULE.subprocess, "run", side_effect=run_side_effect):
                 argv = [
                     "refresh",
@@ -12456,7 +12522,8 @@ class MainFlowTests(unittest.TestCase):
                     str(rebuild_script),
                 ]
                 with mock.patch.object(MODULE.sys, "argv", argv):
-                    exit_code = MODULE.main()
+                    with contextlib.redirect_stdout(stdout_buffer):
+                        exit_code = MODULE.main()
 
             self.assertEqual(exit_code, 0)
             self.assertIn(str(saved_direct_summary), observed_direct_variability_argv)
@@ -12471,13 +12538,59 @@ class MainFlowTests(unittest.TestCase):
                 summary["direct_variability_inputs_source"],
                 "prior_family_report.direct_variability_summary_json",
             )
+            self.assertEqual(
+                summary["direct_variability_report_source_kinds"],
+                ["saved_direct_variability_summary_report"],
+            )
+            self.assertEqual(
+                summary["direct_variability_report_source_kind_counts"],
+                [{"report_source_kind": "saved_direct_variability_summary_report", "count": 1}],
+            )
+            self.assertEqual(
+                summary["direct_variability_saved_summary_inputs"],
+                [str(saved_direct_summary)],
+            )
+            self.assertEqual(summary["direct_variability_saved_summary_input_count"], 1)
+            self.assertEqual(
+                summary["direct_variability_latest_run_report_source_kind"],
+                "saved_direct_variability_summary_report",
+            )
+            self.assertEqual(
+                summary["direct_variability_latest_run_source_summary_input"],
+                str(saved_direct_summary),
+            )
             self.assertEqual(summary["direct_variability_command"], observed_direct_variability_argv)
+            self.assertIn(
+                f"direct_variability_latest_run_report_source=saved_direct_variability_summary_report via {saved_direct_summary}",
+                stdout_buffer.getvalue(),
+            )
             for report_path in (pair_json, family_json, reread_json):
                 report = json.loads(report_path.read_text(encoding="utf-8"))
                 self.assertEqual(report["direct_variability_inputs"], [str(saved_direct_summary)])
                 self.assertEqual(
                     report["direct_variability_inputs_source"],
                     "prior_family_report.direct_variability_summary_json",
+                )
+                self.assertEqual(
+                    report["direct_variability_report_source_kinds"],
+                    ["saved_direct_variability_summary_report"],
+                )
+                self.assertEqual(
+                    report["direct_variability_report_source_kind_counts"],
+                    [{"report_source_kind": "saved_direct_variability_summary_report", "count": 1}],
+                )
+                self.assertEqual(
+                    report["direct_variability_saved_summary_inputs"],
+                    [str(saved_direct_summary)],
+                )
+                self.assertEqual(report["direct_variability_saved_summary_input_count"], 1)
+                self.assertEqual(
+                    report["direct_variability_latest_run_report_source_kind"],
+                    "saved_direct_variability_summary_report",
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_source_summary_input"],
+                    str(saved_direct_summary),
                 )
                 self.assertEqual(report["direct_variability_command"], observed_direct_variability_argv)
 

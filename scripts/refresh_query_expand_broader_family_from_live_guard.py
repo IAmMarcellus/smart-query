@@ -6590,6 +6590,31 @@ def annotate_rebuilt_report(
             "direct_variability_inputs_source": summary.get("direct_variability_inputs_source"),
             "direct_variability_command": summary.get("direct_variability_command"),
             "direct_variability_summary_json": summary.get("direct_variability_summary_json"),
+            "direct_variability_label_set": summary.get("direct_variability_label_set"),
+            "direct_variability_input_report_count": summary.get(
+                "direct_variability_input_report_count"
+            ),
+            "direct_variability_duplicate_report_count": summary.get(
+                "direct_variability_duplicate_report_count"
+            ),
+            "direct_variability_report_source_kinds": summary.get(
+                "direct_variability_report_source_kinds"
+            ),
+            "direct_variability_report_source_kind_counts": summary.get(
+                "direct_variability_report_source_kind_counts"
+            ),
+            "direct_variability_saved_summary_inputs": summary.get(
+                "direct_variability_saved_summary_inputs"
+            ),
+            "direct_variability_saved_summary_input_count": summary.get(
+                "direct_variability_saved_summary_input_count"
+            ),
+            "direct_variability_latest_run_report_source_kind": summary.get(
+                "direct_variability_latest_run_report_source_kind"
+            ),
+            "direct_variability_latest_run_source_summary_input": summary.get(
+                "direct_variability_latest_run_source_summary_input"
+            ),
             "direct_variability_status": summary.get("direct_variability_status"),
             "direct_variability_run_count": summary.get("direct_variability_run_count"),
             "direct_variability_qmd_default_order_relation": summary.get(
@@ -6601,11 +6626,38 @@ def annotate_rebuilt_report(
             "direct_variability_exact_match_count": summary.get(
                 "direct_variability_exact_match_count"
             ),
+            "direct_variability_mismatch_count": summary.get(
+                "direct_variability_mismatch_count"
+            ),
+            "direct_variability_qmd_default_order_variants": summary.get(
+                "direct_variability_qmd_default_order_variants"
+            ),
+            "direct_variability_smart_query_default_order_variants": summary.get(
+                "direct_variability_smart_query_default_order_variants"
+            ),
             "direct_variability_qmd_default_order_variant_frequencies": summary.get(
                 "direct_variability_qmd_default_order_variant_frequencies"
             ),
             "direct_variability_smart_query_default_order_variant_frequencies": summary.get(
                 "direct_variability_smart_query_default_order_variant_frequencies"
+            ),
+            "direct_variability_qmd_replay_order_variants": summary.get(
+                "direct_variability_qmd_replay_order_variants"
+            ),
+            "direct_variability_smart_query_replay_order_variants": summary.get(
+                "direct_variability_smart_query_replay_order_variants"
+            ),
+            "direct_variability_smart_query_replay_lex_only_order_variants": summary.get(
+                "direct_variability_smart_query_replay_lex_only_order_variants"
+            ),
+            "direct_variability_smart_query_replay_vec_only_order_variants": summary.get(
+                "direct_variability_smart_query_replay_vec_only_order_variants"
+            ),
+            "direct_variability_qmd_after_llm_cache_reset_order_variants": summary.get(
+                "direct_variability_qmd_after_llm_cache_reset_order_variants"
+            ),
+            "direct_variability_smart_query_after_llm_cache_reset_order_variants": summary.get(
+                "direct_variability_smart_query_after_llm_cache_reset_order_variants"
             ),
             "direct_variability_qmd_expansion_prelude_variants": summary.get(
                 "direct_variability_qmd_expansion_prelude_variants"
@@ -11517,6 +11569,31 @@ def main() -> int:
         direct_variability_latest_run_effect = direct_variability_payload.get("latest_run_effect") or {}
         summary["direct_variability_command"] = direct_variability_command
         summary["direct_variability_summary"] = direct_variability_payload
+        summary["direct_variability_label_set"] = direct_variability_payload.get("label_set")
+        summary["direct_variability_input_report_count"] = direct_variability_payload.get(
+            "input_report_count"
+        )
+        summary["direct_variability_duplicate_report_count"] = direct_variability_payload.get(
+            "duplicate_report_count"
+        )
+        summary["direct_variability_report_source_kinds"] = direct_variability_payload.get(
+            "report_source_kinds"
+        )
+        summary["direct_variability_report_source_kind_counts"] = direct_variability_payload.get(
+            "report_source_kind_counts"
+        )
+        summary["direct_variability_saved_summary_inputs"] = direct_variability_payload.get(
+            "saved_summary_inputs"
+        )
+        summary["direct_variability_saved_summary_input_count"] = direct_variability_payload.get(
+            "saved_summary_input_count"
+        )
+        summary["direct_variability_latest_run_report_source_kind"] = direct_variability_payload.get(
+            "latest_run_report_source_kind"
+        )
+        summary["direct_variability_latest_run_source_summary_input"] = direct_variability_payload.get(
+            "latest_run_source_summary_input"
+        )
         summary["direct_variability_status"] = direct_variability_payload.get("status")
         summary["direct_variability_run_count"] = direct_variability_payload.get("run_count")
         summary["direct_variability_qmd_default_order_relation"] = direct_variability_payload.get(
@@ -11528,11 +11605,38 @@ def main() -> int:
         summary["direct_variability_exact_match_count"] = direct_variability_payload.get(
             "exact_match_count"
         )
+        summary["direct_variability_mismatch_count"] = direct_variability_payload.get(
+            "mismatch_count"
+        )
+        summary["direct_variability_qmd_default_order_variants"] = direct_variability_payload.get(
+            "qmd_default_order_variants"
+        )
+        summary["direct_variability_smart_query_default_order_variants"] = direct_variability_payload.get(
+            "smart_query_default_order_variants"
+        )
         summary["direct_variability_qmd_default_order_variant_frequencies"] = direct_variability_payload.get(
             "qmd_default_order_variant_frequencies"
         )
         summary["direct_variability_smart_query_default_order_variant_frequencies"] = direct_variability_payload.get(
             "smart_query_default_order_variant_frequencies"
+        )
+        summary["direct_variability_qmd_replay_order_variants"] = direct_variability_payload.get(
+            "qmd_replay_order_variants"
+        )
+        summary["direct_variability_smart_query_replay_order_variants"] = direct_variability_payload.get(
+            "smart_query_replay_order_variants"
+        )
+        summary["direct_variability_smart_query_replay_lex_only_order_variants"] = direct_variability_payload.get(
+            "smart_query_replay_lex_only_order_variants"
+        )
+        summary["direct_variability_smart_query_replay_vec_only_order_variants"] = direct_variability_payload.get(
+            "smart_query_replay_vec_only_order_variants"
+        )
+        summary["direct_variability_qmd_after_llm_cache_reset_order_variants"] = direct_variability_payload.get(
+            "qmd_after_llm_cache_reset_order_variants"
+        )
+        summary["direct_variability_smart_query_after_llm_cache_reset_order_variants"] = direct_variability_payload.get(
+            "smart_query_after_llm_cache_reset_order_variants"
         )
         summary["direct_variability_qmd_expansion_prelude_variants"] = direct_variability_payload.get(
             "qmd_expansion_prelude_variants"
@@ -11806,6 +11910,56 @@ def main() -> int:
     print(f"live_guard_summary={summary_path}")
     if summary.get("direct_variability_summary_json") is not None:
         print(f"direct_variability_summary_json={summary['direct_variability_summary_json']}")
+    if summary.get("direct_variability_label_set") is not None:
+        print(
+            "direct_variability_label_set="
+            f"{json.dumps(summary['direct_variability_label_set'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_input_report_count") is not None:
+        print(
+            "direct_variability_input_report_count="
+            f"{summary['direct_variability_input_report_count']}"
+        )
+    if summary.get("direct_variability_duplicate_report_count") is not None:
+        print(
+            "direct_variability_duplicate_report_count="
+            f"{summary['direct_variability_duplicate_report_count']}"
+        )
+    if summary.get("direct_variability_report_source_kinds") is not None:
+        print(
+            "direct_variability_report_source_kinds="
+            f"{','.join(summary['direct_variability_report_source_kinds'])}"
+        )
+    if summary.get("direct_variability_report_source_kind_counts") is not None:
+        print(
+            "direct_variability_report_source_kind_counts="
+            f"{json.dumps(summary['direct_variability_report_source_kind_counts'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_saved_summary_input_count") is not None:
+        print(
+            "direct_variability_saved_summary_input_count="
+            f"{summary['direct_variability_saved_summary_input_count']}"
+        )
+    if summary.get("direct_variability_saved_summary_inputs"):
+        print(
+            "direct_variability_saved_summary_inputs="
+            f"{json.dumps(summary['direct_variability_saved_summary_inputs'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_latest_run_report_source_kind") is not None:
+        latest_run_report_source = str(
+            summary["direct_variability_latest_run_report_source_kind"]
+        )
+        latest_run_source_summary_input = summary.get(
+            "direct_variability_latest_run_source_summary_input"
+        )
+        if latest_run_source_summary_input:
+            latest_run_report_source = (
+                f"{latest_run_report_source} via {latest_run_source_summary_input}"
+            )
+        print(
+            "direct_variability_latest_run_report_source="
+            f"{latest_run_report_source}"
+        )
     if summary.get("direct_variability_status") is not None:
         print(f"direct_variability_status={summary['direct_variability_status']}")
     if summary.get("direct_variability_run_count") is not None:
@@ -11825,6 +11979,21 @@ def main() -> int:
             "direct_variability_exact_match_count="
             f"{summary['direct_variability_exact_match_count']}"
         )
+    if summary.get("direct_variability_mismatch_count") is not None:
+        print(
+            "direct_variability_mismatch_count="
+            f"{summary['direct_variability_mismatch_count']}"
+        )
+    if summary.get("direct_variability_qmd_default_order_variants") is not None:
+        print(
+            "direct_variability_qmd_default_order_variants="
+            f"{json.dumps(summary['direct_variability_qmd_default_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_default_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_default_order_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_default_order_variants'], ensure_ascii=False)}"
+        )
     if summary.get("direct_variability_qmd_default_order_variant_frequencies") is not None:
         print(
             "direct_variability_qmd_default_order_variant_frequencies="
@@ -11834,6 +12003,36 @@ def main() -> int:
         print(
             "direct_variability_smart_query_default_order_variant_frequencies="
             f"{json.dumps(summary['direct_variability_smart_query_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_qmd_replay_order_variants") is not None:
+        print(
+            "direct_variability_qmd_replay_order_variants="
+            f"{json.dumps(summary['direct_variability_qmd_replay_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_replay_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_order_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_replay_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_replay_lex_only_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_lex_only_order_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_replay_lex_only_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_replay_vec_only_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_vec_only_order_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_replay_vec_only_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_qmd_after_llm_cache_reset_order_variants") is not None:
+        print(
+            "direct_variability_qmd_after_llm_cache_reset_order_variants="
+            f"{json.dumps(summary['direct_variability_qmd_after_llm_cache_reset_order_variants'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_smart_query_after_llm_cache_reset_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_after_llm_cache_reset_order_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_after_llm_cache_reset_order_variants'], ensure_ascii=False)}"
         )
     if summary.get("direct_variability_qmd_expansion_prelude_variants") is not None:
         print(
