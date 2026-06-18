@@ -6208,6 +6208,49 @@ def resolve_test_name(
     return DEFAULT_TEST_NAME, "default"
 
 
+def resolve_direct_variability_inputs(
+    requested_direct_variability_inputs: list[str] | None,
+    *,
+    prior_family_report: dict[str, object],
+) -> tuple[list[str], str]:
+    if requested_direct_variability_inputs:
+        return list(requested_direct_variability_inputs), "explicit"
+
+    prior_direct_variability_summary_json = str(
+        prior_family_report.get("direct_variability_summary_json") or ""
+    ).strip()
+    if prior_direct_variability_summary_json:
+        candidate = pathlib.Path(prior_direct_variability_summary_json).expanduser().resolve()
+        if not candidate.exists():
+            raise FileNotFoundError(
+                "prior family report recorded direct_variability_summary_json "
+                f"{candidate}, but that path no longer exists; pass --direct-variability-summaries explicitly or rebuild the checked direct-variability summary"
+            )
+        return [str(candidate)], "prior_family_report.direct_variability_summary_json"
+
+    prior_direct_variability_inputs = prior_family_report.get("direct_variability_inputs")
+    if isinstance(prior_direct_variability_inputs, list):
+        resolved_inputs: list[str] = []
+        for index, entry in enumerate(prior_direct_variability_inputs):
+            candidate_text = str(entry or "").strip()
+            if not candidate_text:
+                raise ValueError(
+                    "prior family report recorded an empty direct_variability_inputs entry at index "
+                    f"{index}; pass --direct-variability-summaries explicitly or rebuild the checked direct-variability inputs"
+                )
+            candidate = pathlib.Path(candidate_text).expanduser().resolve()
+            if not candidate.exists():
+                raise FileNotFoundError(
+                    "prior family report recorded direct_variability_inputs["
+                    f"{index}]={candidate}, but that path no longer exists; pass --direct-variability-summaries explicitly or rebuild the checked direct-variability inputs"
+                )
+            resolved_inputs.append(str(candidate))
+        if resolved_inputs:
+            return resolved_inputs, "prior_family_report.direct_variability_inputs"
+
+    return [], "default_empty"
+
+
 def resolve_maintained_report_dir(
     requested_maintained_report_dir: pathlib.Path | None,
     *,
@@ -6531,6 +6574,9 @@ def annotate_rebuilt_report(
             "active_vs_frozen_replay_sensitivity_frozen_bundle_label": summary.get(
                 "active_vs_frozen_replay_sensitivity_frozen_bundle_label"
             ),
+            "direct_variability_inputs": summary.get("direct_variability_inputs"),
+            "direct_variability_inputs_source": summary.get("direct_variability_inputs_source"),
+            "direct_variability_command": summary.get("direct_variability_command"),
             "direct_variability_summary_json": summary.get("direct_variability_summary_json"),
             "direct_variability_status": summary.get("direct_variability_status"),
             "direct_variability_run_count": summary.get("direct_variability_run_count"),
@@ -11088,7 +11134,10 @@ def main() -> int:
         raise ValueError(
             "--write-active-vs-frozen-replay-sensitivity-json requires --frozen-pair-report-json or prior-family metadata with frozen_pair_report_json"
         )
-    direct_variability_inputs = list(args.direct_variability_summaries or [])
+    direct_variability_inputs, direct_variability_inputs_source = resolve_direct_variability_inputs(
+        args.direct_variability_summaries,
+        prior_family_report=prior_family_report,
+    )
     direct_variability_summary_json = None
     if direct_variability_inputs:
         direct_variability_summary_json = build_direct_variability_summary_json_path(
@@ -11288,6 +11337,7 @@ def main() -> int:
         else None
     )
     summary["direct_variability_inputs"] = direct_variability_inputs
+    summary["direct_variability_inputs_source"] = direct_variability_inputs_source
     summary["direct_variability_summary_json"] = (
         str(direct_variability_summary_json) if direct_variability_summary_json is not None else None
     )

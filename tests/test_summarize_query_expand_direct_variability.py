@@ -395,6 +395,104 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(rendered["latest_run_bundle_label"], "run-a")
             self.assertTrue(rendered["latest_run_default_exact_match"])
 
+    def test_main_reuses_embedded_saved_direct_variability_reports_without_summary_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            run_b = self.write_summary(
+                root,
+                "run-b",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
+            )
+            report_b = MODULE.summarize_report(run_b)
+            report_a = MODULE.summarize_report(run_a)
+            report_b.pop("summary_json", None)
+            report_a.pop("summary_json", None)
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [report_b, report_a],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["report_ordering_strategy"], "input_order")
+            self.assertEqual(
+                [report["bundle_label"] for report in rendered["reports"]],
+                ["run-b", "run-a"],
+            )
+            self.assertEqual(rendered["latest_run_bundle_label"], "run-a")
+            self.assertTrue(rendered["latest_run_default_exact_match"])
+
+    def test_collect_reports_from_inputs_resolves_relative_saved_summary_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            bundle_root = root / "bundles"
+            saved_root = root / "saved"
+            run_a = self.write_summary(
+                bundle_root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            run_b = self.write_summary(
+                bundle_root,
+                "run-b",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "alpha.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: importance of retrieval"],
+            )
+            saved_root.mkdir(parents=True, exist_ok=True)
+            saved_summary_path = saved_root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(pathlib.Path("..") / run_b.relative_to(root))},
+                            {"summary_json": str(pathlib.Path("..") / run_a.relative_to(root))},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            reports = MODULE.collect_reports_from_inputs([str(saved_summary_path)])
+
+            self.assertEqual([report["bundle_label"] for report in reports], ["run-b", "run-a"])
+            self.assertEqual(reports[0]["summary_json"], str(run_b.resolve(strict=False)))
+            self.assertEqual(reports[1]["summary_json"], str(run_a.resolve(strict=False)))
+
     def test_main_saved_direct_variability_summary_json_reorders_numeric_bundle_labels(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)

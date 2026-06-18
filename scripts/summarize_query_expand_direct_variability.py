@@ -60,8 +60,15 @@ def write_json(path: pathlib.Path, payload: Any) -> None:
         handle.write("\n")
 
 
-def resolve_summary_path(raw_path: str) -> pathlib.Path:
-    candidate = pathlib.Path(raw_path).expanduser().resolve(strict=False)
+def resolve_summary_path(
+    raw_path: str,
+    *,
+    base_dir: pathlib.Path | None = None,
+) -> pathlib.Path:
+    candidate = pathlib.Path(raw_path).expanduser()
+    if base_dir is not None and not candidate.is_absolute():
+        candidate = base_dir / candidate
+    candidate = candidate.resolve(strict=False)
     if candidate.is_dir():
         candidate = candidate / DEFAULT_SUMMARY_NAME
     return candidate
@@ -90,10 +97,92 @@ def expand_summary_inputs(raw_inputs: list[str]) -> list[pathlib.Path]:
                             "direct variability summary report "
                             f"#{index} did not include a summary_json path: {candidate}"
                         )
-                    expanded_paths.append(resolve_summary_path(summary_json))
+                    expanded_paths.append(
+                        resolve_summary_path(summary_json, base_dir=candidate.parent)
+                    )
                 continue
         expanded_paths.append(candidate)
     return expanded_paths
+
+
+def summarize_saved_summary_report(
+    report: dict[str, Any],
+    *,
+    summary_source_path: pathlib.Path,
+    index: int,
+) -> dict[str, Any]:
+    summary_json = report.get("summary_json")
+    resolved_summary_path: pathlib.Path | None = None
+    if isinstance(summary_json, str) and summary_json.strip():
+        resolved_summary_path = resolve_summary_path(
+            summary_json,
+            base_dir=summary_source_path.parent,
+        )
+
+    has_embedded_primary_orders = all(
+        isinstance(report.get(output_key), list) for output_key, _ in PRIMARY_ORDER_FIELDS
+    )
+    if not has_embedded_primary_orders:
+        if resolved_summary_path is None:
+            raise ValueError(
+                "direct variability summary report "
+                f"#{index} did not include embedded qmd_order/smart_query_order data or a "
+                f"summary_json path: {summary_source_path}"
+            )
+        return summarize_report(resolved_summary_path)
+
+    bundle_label = report.get("bundle_label")
+    if not isinstance(bundle_label, str) or not bundle_label.strip():
+        if resolved_summary_path is None:
+            raise ValueError(
+                "direct variability summary report "
+                f"#{index} did not include a bundle_label and no summary_json path was available "
+                f"to derive it: {summary_source_path}"
+            )
+        bundle_label = resolved_summary_path.parent.name
+
+    summary: dict[str, Any] = {
+        "summary_json": (
+            str(resolved_summary_path) if resolved_summary_path is not None else str(summary_source_path)
+        ),
+        "bundle_label": bundle_label.strip(),
+        "label": report.get("label"),
+    }
+    for output_key, _ in PRIMARY_ORDER_FIELDS:
+        summary[output_key] = normalize_sequence(report.get(output_key))
+    for field in OPTIONAL_SEQUENCE_FIELDS:
+        summary[field] = normalize_sequence(report.get(field))
+    summary["default_exact_match"] = summary["qmd_order"] == summary["smart_query_order"]
+    return summary
+
+
+def collect_reports_from_inputs(raw_inputs: list[str]) -> list[dict[str, Any]]:
+    collected_reports: list[dict[str, Any]] = []
+    for raw_input in raw_inputs:
+        candidate = resolve_summary_path(raw_input)
+        if candidate.is_file():
+            payload = read_json(candidate)
+            if isinstance(payload, dict) and isinstance(payload.get("reports"), list):
+                reports = payload["reports"]
+                if not reports:
+                    raise ValueError(
+                        f"direct variability summary did not include any reports: {candidate}"
+                    )
+                for index, report in enumerate(reports, start=1):
+                    if not isinstance(report, dict):
+                        raise ValueError(
+                            f"direct variability summary report #{index} was not an object: {candidate}"
+                        )
+                    collected_reports.append(
+                        summarize_saved_summary_report(
+                            report,
+                            summary_source_path=candidate,
+                            index=index,
+                        )
+                    )
+                continue
+        collected_reports.append(summarize_report(candidate))
+    return collected_reports
 
 
 def normalize_sequence(value: Any) -> list[str]:
@@ -730,7 +819,7 @@ def render_human_summary(summary: dict[str, Any]) -> str:
 
 def main() -> int:
     args = parse_args()
-    reports = [summarize_report(path) for path in expand_summary_inputs(args.summary_inputs)]
+    reports = collect_reports_from_inputs(args.summary_inputs)
     summary = summarize_reports(reports)
 
     if args.write_json:
