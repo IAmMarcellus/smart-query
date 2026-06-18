@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-18 — Keep newest-run after-reset/default-reuse witnesses explicit in human direct summaries
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve the latest run's qmd after-reset order, default-branch reuse booleans, and full qmd replay / qmd after-reset / smart-query after-reset / smart-query replay / smart-query replay-lex-only / smart-query replay-vec-only match-vs-qmd-default witness line in the non-JSON human summary, not only in JSON/root fields.
+- Use those explicit human-readable witnesses to support saved-summary-first parity rereads before reopening live reruns or runtime work.
+
 ## 2026-06-18 — Preserve newest-run replay/order branch reuse as first-class direct-variability evidence
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve whether the newest run's qmd replay / qmd after-reset / smart-query replay / smart-query replay-lex-only / smart-query replay-vec-only order variants were already seen before that newest run instead of inferring from aggregate match-count deltas alone.

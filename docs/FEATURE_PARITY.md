@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 19:45 UTC
+
+- Fresh 2026-06-18 19:45 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and tightened the saved-summary-first human reread surface instead of spending another live rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability.SummarizeQueryExpandDirectVariabilityTests.test_summarize_reports_flags_qmd_only_variability_that_flips_match_status tests.test_summarize_query_expand_direct_variability.SummarizeQueryExpandDirectVariabilityTests.test_render_human_summary_includes_qmd_expansion_prelude_and_latest_run_witnesses`, `python3 -m pytest -q tests/test_summarize_query_expand_direct_variability.py -k 'flags_qmd_only_variability_that_flips_match_status or render_human_summary_includes_qmd_expansion_prelude_and_latest_run_witnesses'`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`.
+- [x] The human-readable reread path now preserves the same newest-run keep-runtime-fixed evidence surface that the JSON/root fields already carried: non-JSON summaries explicitly render the latest run's qmd after-reset order, default-branch reuse booleans (`qmd_default`, `smart_query_default`, `default_pair`), one full match-vs-qmd-default witness line spanning qmd replay / qmd after-reset / smart-query after-reset / smart-query replay / smart-query replay-lex-only / smart-query replay-vec-only, and the replay/order variant-reuse line.
+- [x] The rendering contract is now regression-backed too: `tests/test_summarize_query_expand_direct_variability.py` locks those newest-run textual witnesses beside the existing qmd expansion prelude evidence, so saved-summary-first manual rereads no longer need to reopen JSON just to preserve the parity call.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, use the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen live reruns or candidate-limit/no-rerank runtime work unless those explicit newest-run textual witnesses begin repeating one stable smart-query-side defect.
+
 ## Evidence gathered on 2026-06-18 18:10 UTC
 
 - Fresh 2026-06-18 18:10 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and verified the saved-summary-only reread path for the new root-level latest-run replay/default-alignment witnesses instead of spending another live rerun.

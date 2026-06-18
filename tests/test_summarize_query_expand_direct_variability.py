@@ -280,7 +280,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertIn("latest_run_discussion_value=widens_qmd_branch_family", summary["summary"])
         self.assertIn("latest_run_smart_query_replay_match_increase=False", summary["summary"])
 
-    def test_render_human_summary_includes_qmd_expansion_prelude_evidence(self) -> None:
+    def test_render_human_summary_includes_qmd_expansion_prelude_and_latest_run_witnesses(self) -> None:
         summary = MODULE.summarize_reports(
             [
                 {
@@ -293,6 +293,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                     "smart_query_replay_lex_only_order": ["epsilon.md", "alpha.md"],
                     "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                     "qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
+                    "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                     "qmd_expansion_prelude": [
                         "expand: retrieval",
                         "lex: definition of retrieval in data",
@@ -309,6 +310,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                     "smart_query_replay_lex_only_order": ["zeta.md", "beta.md"],
                     "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
                     "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                    "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                     "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
                     "default_exact_match": True,
                 },
@@ -323,6 +325,20 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertIn(
             'latest run qmd expansion prelude: ["expand: retrieval", "lex: definition of retrieval"]',
+            rendered,
+        )
+        self.assertIn('latest run qmd after-reset order: epsilon.md,beta.md', rendered)
+        self.assertIn('latest run smart-query after-reset order: epsilon.md,beta.md', rendered)
+        self.assertIn(
+            'latest run default variants seen before: qmd_default=False, smart_query_default=True, default_pair=False',
+            rendered,
+        )
+        self.assertIn(
+            'latest run match-vs-qmd-default witnesses: qmd_replay=True / increases count=True, qmd_after_reset=True / increases count=True, smart_query_after_reset=True / increases count=True, smart_query_replay=False / increases count=False, smart_query_replay_lex_only=False / increases count=False, smart_query_replay_vec_only=True / increases count=True',
+            rendered,
+        )
+        self.assertIn(
+            'latest run replay/order variants seen before: qmd_replay=False, qmd_after_reset=False, smart_query_after_reset=True, smart_query_replay=False, smart_query_replay_lex_only=False, smart_query_replay_vec_only=True',
             rendered,
         )
 

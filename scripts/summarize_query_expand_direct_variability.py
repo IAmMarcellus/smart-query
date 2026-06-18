@@ -1074,6 +1074,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{','.join(summary.get('latest_run_smart_query_replay_order') or []) or '<none>'}"
     )
     lines.append(
+        "latest run qmd after-reset order: "
+        f"{','.join(summary.get('latest_run_qmd_after_llm_cache_reset_order') or []) or '<none>'}"
+    )
+    lines.append(
         "latest run smart-query after-reset order: "
         f"{','.join(summary.get('latest_run_smart_query_after_llm_cache_reset_order') or []) or '<none>'}"
     )
@@ -1082,10 +1086,40 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{json.dumps(summary.get('latest_run_qmd_expansion_prelude') or [], ensure_ascii=False)}"
     )
     lines.append(
-        "latest run smart-query replay matches qmd default: "
+        "latest run default variants seen before: "
+        "qmd_default="
+        f"{summary.get('latest_run_qmd_default_variant_seen_before_latest_run', 'unavailable')}"
+        ", smart_query_default="
+        f"{summary.get('latest_run_smart_query_default_variant_seen_before_latest_run', 'unavailable')}"
+        ", default_pair="
+        f"{summary.get('latest_run_default_pair_seen_before_latest_run', 'unavailable')}"
+    )
+    lines.append(
+        "latest run match-vs-qmd-default witnesses: "
+        "qmd_replay="
+        f"{summary.get('latest_run_qmd_replay_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_qmd_replay_match_increases_qmd_default_count', 'unavailable')}"
+        ", qmd_after_reset="
+        f"{summary.get('latest_run_qmd_after_llm_cache_reset_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count', 'unavailable')}"
+        ", smart_query_after_reset="
+        f"{summary.get('latest_run_smart_query_after_llm_cache_reset_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count', 'unavailable')}"
+        ", smart_query_replay="
         f"{summary.get('latest_run_smart_query_replay_matches_qmd_default', 'unavailable')}"
         " / increases count="
         f"{summary.get('latest_run_smart_query_replay_match_increases_qmd_default_count', 'unavailable')}"
+        ", smart_query_replay_lex_only="
+        f"{summary.get('latest_run_smart_query_replay_lex_only_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count', 'unavailable')}"
+        ", smart_query_replay_vec_only="
+        f"{summary.get('latest_run_smart_query_replay_vec_only_matches_qmd_default', 'unavailable')}"
+        " / increases count="
+        f"{summary.get('latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count', 'unavailable')}"
     )
     lines.append(
         "latest run replay/order variants seen before: "
