@@ -48,6 +48,10 @@
     - the authoritative direct rerun summary at `/tmp/sq-20260618T0616Z-direct-no-rerank-variability-summary.json` now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=5/11`, `qmd_replay_matches=4/11`, `smart_query_replay_matches=1/11`, `smart_query_replay_lex_only_matches=0/11`, and `smart_query_replay_vec_only_matches=0/11`.
     - the keep-runtime-fixed posture still held exactly where it mattered: `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `runtime_retarget_justified=false`, `safe_to_call_slice_stable=false`, stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`, and the authoritative newest-run read is now `latest_run_discussion_value=repeats_existing_exact_match_branch`.
     - Result: the stale detached failure banner does not move the parity call; the direct rerun repeated the green default branch, while the lone replay-aligned smart-query sample still remains only `1/11`.
+  - Fresh 2026-06-18 06:22 UTC tooling follow-through hardened that same direct-evidence read without changing runtime:
+    - `scripts/summarize_query_expand_direct_variability.py` now orders numeric side-by-side bundle labels chronologically before computing `latest_run_effect`, while still falling back to input order for ad hoc named fixtures.
+    - Added focused coverage proving an out-of-order input list still classifies the actual newest numeric bundle as the latest rerun, then re-ran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`.
+    - Result: the keep-runtime-fixed call is a little harder to misread now; a checked no-rerank summary will keep the real newest-run discussion value even if the artifact arguments arrive out of order.
 
 3. **Keep the archived-refresh family slice closed**
    - Treat the archived active-vs-carried-frozen caution as resolved on the current tree.
@@ -57,6 +61,7 @@
 
 1. **Turn the direct seam into a reproducible call**
    - Use the enriched `scripts/summarize_query_expand_direct_variability.py` output first when comparing fresh direct artifacts, especially the stable-pool diagnosis, runtime-retarget posture, `safe_to_call_slice_stable`, `latest_run_effect`, `latest_run_discussion_value`, recommended-next-step field, and variant-frequency fields.
+   - When the checked inputs are numeric side-by-side bundle labels, rely on the helper's chronological ordering instead of hand-trusting argv order for the newest-run call.
    - Re-run candidate-limit only if a genuinely new qmd/default or replay branch shape appears; the current 8-run summary already points most strongly at qmd-side drift, and its newest-run call should read as `widens_qmd_branch_family` rather than a repeatable smart-query-side miss.
    - Re-run no-rerank only if a new branch/order family appears or the replay-alignment sample starts repeating; the current 11-run summary leaves that signal at just `1/11`, and its authoritative newest-run call now reads `repeats_existing_exact_match_branch` rather than a repeated smart-query-side miss.
    - If a stable mismatch emerges, target the smallest contained ranking / sensitivity change.

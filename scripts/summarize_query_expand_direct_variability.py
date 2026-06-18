@@ -6,10 +6,12 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 from typing import Any
 
 
 DEFAULT_SUMMARY_NAME = "summary.json"
+BUNDLE_LABEL_SEQUENCE_RE = re.compile(r"^(?P<sequence>\d{16,20})-\d+$")
 PRIMARY_ORDER_FIELDS = (
     ("qmd_order", "qmd_order"),
     ("smart_query_order", "smart_query_order"),
@@ -74,6 +76,15 @@ def normalize_sequence(value: Any) -> list[str]:
     return normalized
 
 
+def parse_bundle_label_sequence(bundle_label: object) -> int | None:
+    if not isinstance(bundle_label, str):
+        return None
+    match = BUNDLE_LABEL_SEQUENCE_RE.fullmatch(bundle_label.strip())
+    if match is None:
+        return None
+    return int(match.group("sequence"))
+
+
 def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
     payload = read_json(summary_path)
     if not isinstance(payload, dict):
@@ -90,6 +101,36 @@ def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
         summary[field] = normalize_sequence(payload.get(field))
     summary["default_exact_match"] = summary["qmd_order"] == summary["smart_query_order"]
     return summary
+
+
+def order_reports_for_analysis(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
+    reports_with_input_positions: list[dict[str, Any]] = []
+    for input_position, report in enumerate(reports, start=1):
+        annotated_report = dict(report)
+        annotated_report["input_position"] = input_position
+        reports_with_input_positions.append(annotated_report)
+
+    bundle_sequences = [
+        parse_bundle_label_sequence(report.get("bundle_label"))
+        for report in reports_with_input_positions
+    ]
+    if all(sequence is not None for sequence in bundle_sequences):
+        ordered_reports = sorted(
+            reports_with_input_positions,
+            key=lambda report: (
+                int(parse_bundle_label_sequence(report.get("bundle_label")) or 0),
+                int(report["input_position"]),
+            ),
+        )
+        ordering_strategy = "bundle_label_sequence_ascending"
+    else:
+        ordered_reports = reports_with_input_positions
+        ordering_strategy = "input_order"
+
+    for analysis_position, report in enumerate(ordered_reports, start=1):
+        report["analysis_position"] = analysis_position
+
+    return ordered_reports, ordering_strategy
 
 
 def unique_rows(reports: list[dict[str, Any]], field: str) -> list[list[str]]:
@@ -379,6 +420,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     if not reports:
         raise ValueError("expected at least one report")
 
+    reports, report_ordering_strategy = order_reports_for_analysis(reports)
+
     labels = sorted({str(report.get("label") or "") for report in reports})
     qmd_variants = unique_rows(reports, "qmd_order")
     smart_query_variants = unique_rows(reports, "smart_query_order")
@@ -433,6 +476,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     summary = {
         "label_set": labels,
         "run_count": len(reports),
+        "report_ordering_strategy": report_ordering_strategy,
         "status": status,
         "qmd_default_order_relation": qmd_relation,
         "smart_query_default_order_relation": smart_query_relation,
@@ -534,6 +578,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         (
             "smart-query replay vec-only matches qmd default: "
             f"{summary['smart_query_replay_vec_only_matches_qmd_default_count']}/{summary['run_count']}"
+        ),
+        (
+            "report ordering strategy: "
+            f"{summary.get('report_ordering_strategy', 'input_order')}"
         ),
     ]
     latest_run_effect = summary.get("latest_run_effect") or {}
