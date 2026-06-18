@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-18 16:11 UTC
+
+- Fresh 2026-06-18 16:11 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus no-rerank seam and spent the pass on one more authoritative live rerun plus one checked-summary refresh, not another tooling branch.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, `python3 -m unittest tests.test_summarize_query_expand_direct_variability`, `cargo test -q -p smart-query-cli --test qmd_side_by_side revealed_typed_replay_query_filters_qmd_expand_steps -- --exact`, and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_no_rerank_matches_live_qmd_order_and_scores -- --ignored --exact --nocapture`, then re-summarized the checked no-rerank set into `/tmp/sq-20260618T1613Z-direct-no-rerank-variability-summary.json` by combining `/tmp/sq-20260618T0616Z-direct-no-rerank-variability-summary.json` with fresh bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003`.
+- [~] No-rerank direct parity is still not safe to call stable. The 12-run summary now reads `qmd_default changed (5 variants)`, `smart_query_default stable (1 variant)`, `exact_matches=6/12`, `qmd_replay_matches=4/12`, `smart_query_replay_matches=1/12`, `runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed`, `safe_to_call_slice_stable=false`, stable-pool diagnosis `qmd_variants_rotate_within_stable_smart_query_default_pool`, `report_ordering_strategy=bundle_label_sequence_ascending`, newest bundle `1781799207840513192-1717003`, and `latest_run_discussion_value=repeats_existing_exact_match_branch`.
+- [~] The newest checked rerun strengthened the keep-runtime-fixed call rather than changing it. Fresh bundle `1781799207840513192-1717003` repeated the existing exact-match default pair with qmd and smart-query both on `epsilon.md, beta.md, zeta.md, alpha.md, delta.md, gamma.md`, while the lone replay-aligned smart-query sample still remains only `1/12`.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, prefer the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and only reopen candidate-limit/no-rerank runtime work if repeated live evidence converges on one stable smart-query-side mismatch family.
+
 ## Evidence gathered on 2026-06-18 14:21 UTC
 
 - Fresh 2026-06-18 14:21 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and verified saved-summary auto-reuse from the refresh helper instead of widening into another live rerun.
