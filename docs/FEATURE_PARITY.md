@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 07:30 UTC
+
+- Fresh 2026-06-19 07:30 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus tooling seam and asked one focused question only: can partially populated saved direct summaries still preserve parity evidence when older wrapper JSON carries `null` optional witnesses or only one embedded primary order?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py && python3 -m unittest tests.test_summarize_query_expand_direct_variability` after extending the direct summarizer tests with one nullable-optional regression and one missing-primary-order regression.
+- [x] The saved-summary reread path now stays faithful across one more schema-evolution shape: `scripts/summarize_query_expand_direct_variability.py` backfills missing primary-order and optional sequence fields from the linked checked `summary.json` on a per-field basis, so saved rereads no longer lose `smart_query_order`, replay/prelude branches, or similar witnesses just because the wrapper summary is partial or nullable.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This closes a reread-evidence protection gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 06:16 UTC
 
 - Fresh 2026-06-19 06:16 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank tooling seam and asked one focused question only: does the recent `smart_query_expansion_prelude` dedupe-key fix also hold on the mixed saved-summary + raw local-bundle path that parity rereads actually use?

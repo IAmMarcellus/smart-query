@@ -118,50 +118,65 @@ def summarize_saved_summary_report(
 ) -> dict[str, Any]:
     summary_json = report.get("summary_json")
     resolved_summary_path: pathlib.Path | None = None
+    resolved_summary_report: dict[str, Any] | None = None
     if isinstance(summary_json, str) and summary_json.strip():
         resolved_summary_path = resolve_summary_path(
             summary_json,
             base_dir=summary_source_path.parent,
         )
+        if resolved_summary_path.is_file():
+            resolved_summary_report = summarize_report(resolved_summary_path)
 
-    has_embedded_primary_orders = all(
+    has_any_embedded_primary_orders = any(
         isinstance(report.get(output_key), list) for output_key, _ in PRIMARY_ORDER_FIELDS
     )
-    if not has_embedded_primary_orders:
-        if resolved_summary_path is None:
+    if not has_any_embedded_primary_orders:
+        if resolved_summary_report is None:
             raise ValueError(
                 "direct variability summary report "
                 f"#{index} did not include embedded qmd_order/smart_query_order data or a "
                 f"summary_json path: {summary_source_path}"
             )
-        summary = summarize_report(resolved_summary_path)
+        summary = dict(resolved_summary_report)
         summary["report_source_kind"] = REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY
         summary["source_summary_input"] = str(summary_source_path)
         return summary
 
     bundle_label = report.get("bundle_label")
     if not isinstance(bundle_label, str) or not bundle_label.strip():
-        if resolved_summary_path is None:
-            raise ValueError(
-                "direct variability summary report "
-                f"#{index} did not include a bundle_label and no summary_json path was available "
-                f"to derive it: {summary_source_path}"
-            )
-        bundle_label = resolved_summary_path.parent.name
+        bundle_label = str((resolved_summary_report or {}).get("bundle_label") or "").strip()
+    if not bundle_label:
+        raise ValueError(
+            "direct variability summary report "
+            f"#{index} did not include a bundle_label and no summary_json path was available "
+            f"to derive it: {summary_source_path}"
+        )
 
     summary: dict[str, Any] = {
         "summary_json": (
             str(resolved_summary_path) if resolved_summary_path is not None else None
         ),
-        "bundle_label": bundle_label.strip(),
-        "label": report.get("label"),
+        "bundle_label": bundle_label,
+        "label": report.get("label") or (resolved_summary_report or {}).get("label"),
         "report_source_kind": REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY,
         "source_summary_input": str(summary_source_path),
     }
     for output_key, _ in PRIMARY_ORDER_FIELDS:
-        summary[output_key] = normalize_sequence(report.get(output_key))
+        if isinstance(report.get(output_key), list):
+            summary[output_key] = normalize_sequence(report.get(output_key))
+            continue
+        if resolved_summary_report is None:
+            raise ValueError(
+                "direct variability summary report "
+                f"#{index} did not include embedded {output_key} data or a summary_json path: "
+                f"{summary_source_path}"
+            )
+        summary[output_key] = list(resolved_summary_report.get(output_key) or [])
     for field in OPTIONAL_SEQUENCE_FIELDS:
-        summary[field] = normalize_sequence(report.get(field))
+        if isinstance(report.get(field), list):
+            summary[field] = normalize_sequence(report.get(field))
+            continue
+        summary[field] = list((resolved_summary_report or {}).get(field) or [])
     summary["default_exact_match"] = summary["qmd_order"] == summary["smart_query_order"]
     return summary
 

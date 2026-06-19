@@ -550,6 +550,175 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertTrue(rendered["latest_run_default_exact_match"])
 
+    def test_main_backfills_missing_optional_sequences_from_saved_summary_report_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {
+                                "summary_json": str(run_a),
+                                "bundle_label": "run-a",
+                                "label": "broader standalone expand no-rerank",
+                                "qmd_order": ["epsilon.md", "beta.md", "zeta.md"],
+                                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["input_report_count"], 1)
+            self.assertEqual(rendered["duplicate_report_count"], 0)
+            self.assertEqual(rendered["run_count"], 1)
+            self.assertEqual(
+                rendered["qmd_expansion_prelude_variants"],
+                [["expand: retrieval", "lex: definition of retrieval"]],
+            )
+            self.assertEqual(rendered["smart_query_expansion_prelude_variants"], [[]])
+            self.assertEqual(
+                rendered["latest_run_qmd_expansion_prelude"],
+                ["expand: retrieval", "lex: definition of retrieval"],
+            )
+            self.assertEqual(rendered["latest_run_smart_query_expansion_prelude"], [])
+
+    def test_main_backfills_null_optional_sequences_from_saved_summary_report_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {
+                                "summary_json": str(run_a),
+                                "bundle_label": "run-a",
+                                "label": "broader standalone expand no-rerank",
+                                "qmd_order": ["epsilon.md", "beta.md", "zeta.md"],
+                                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                                "qmd_expansion_prelude": None,
+                                "smart_query_expansion_prelude": None,
+                                "qmd_replay_order": None,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(
+                rendered["qmd_expansion_prelude_variants"],
+                [["expand: retrieval", "lex: definition of retrieval"]],
+            )
+            self.assertEqual(rendered["smart_query_expansion_prelude_variants"], [[]])
+            self.assertEqual(
+                rendered["latest_run_qmd_replay_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+
+    def test_main_backfills_missing_primary_order_from_saved_summary_report_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {
+                                "summary_json": str(run_a),
+                                "bundle_label": "run-a",
+                                "label": "broader standalone expand no-rerank",
+                                "qmd_order": ["epsilon.md", "beta.md", "zeta.md"],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["latest_run_qmd_order"], ["epsilon.md", "beta.md", "zeta.md"])
+            self.assertEqual(
+                rendered["latest_run_smart_query_order"],
+                ["epsilon.md", "beta.md", "zeta.md"],
+            )
+            self.assertTrue(rendered["latest_run_default_exact_match"])
+            self.assertEqual(
+                rendered["latest_run_qmd_expansion_prelude"],
+                ["expand: retrieval", "lex: definition of retrieval"],
+            )
+
     def test_main_reuses_embedded_saved_direct_variability_reports_without_summary_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)
