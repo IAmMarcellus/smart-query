@@ -267,6 +267,46 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_default_exact_match="
             f"{metadata['direct_variability_latest_run_default_exact_match']}"
         )
+    if metadata.get("direct_variability_latest_run_qmd_default_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_qmd_default_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run']}"
+        )
     if metadata.get("direct_variability_latest_run_discussion_value") is not None:
         print(
             "direct_variability_latest_run_discussion_value="

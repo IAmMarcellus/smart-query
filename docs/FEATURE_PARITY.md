@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 00:24 UTC
+
+- Fresh 2026-06-19 00:24 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and verified one remaining standalone rebuild newest-run reuse carry gap instead of spending another live rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py tests/test_rebuild_query_expand_broader_family_reports.py`, `python3 -m unittest tests.test_rebuild_query_expand_broader_family_reports`, and `python3 -m pytest -q tests/test_rebuild_query_expand_broader_family_reports.py`.
+- [x] The standalone rebuild path now keeps the newest-run variant-reuse witnesses visible too: rebuilt report JSON already carried the `direct_variability_latest_run_*_variant_seen_before_latest_run` fields, and now stdout mirrors them beside the saved-summary provenance, exact summarizer command, keep-runtime-fixed posture/stability, and newest-run discussion fields.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, use the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen live reruns or candidate-limit/no-rerank runtime work unless those rebuild-/refresh-stdout-carried witnesses begin repeating one stable smart-query-side defect.
+
 ## Evidence gathered on 2026-06-19 00:16 UTC
 
 - Fresh 2026-06-19 00:16 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and verified one suspected refresh-helper carry gap instead of spending another live rerun.

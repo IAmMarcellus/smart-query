@@ -77,6 +77,14 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_report_ordering_strategy": "bundle_label_sequence_ascending",
                         "direct_variability_latest_run_bundle_label": "1781777424671231421-1438148",
                         "direct_variability_latest_run_default_exact_match": False,
+                        "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_discussion_value": "widens_qmd_branch_family",
                     }
                 )
@@ -172,6 +180,46 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                     "1781777424671231421-1438148",
                 )
                 self.assertFalse(report["direct_variability_latest_run_default_exact_match"])
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run"
+                    ]
+                )
+                self.assertTrue(
+                    report[
+                        "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run"
+                    ]
+                )
                 self.assertEqual(
                     report["direct_variability_latest_run_discussion_value"],
                     "widens_qmd_branch_family",
@@ -240,6 +288,38 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_default_exact_match=False",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run=True",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run=True",
                 stdout_text,
             )
             self.assertIn(
