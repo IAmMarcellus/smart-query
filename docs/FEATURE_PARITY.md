@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 10:45 UTC
+
+- Fresh 2026-06-19 10:45 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus human-reread seam and asked one focused question only: when both inputs share the same bundle label, does the manual human summary still keep qmd lexical-expansion-only witness differences visible without reopening JSON?
+- [x] Focused verification stayed explicit and parity-backed: updated `scripts/summarize_query_expand_direct_variability.py`, reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, and reran a focused 4-test `python3 -m unittest` shard covering deduped human provenance, mixed-source source/smart-query-prelude distinctness, the new qmd-prelude distinctness regression, and the saved-summary latest-run witness path.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: synthesized `/tmp/sq-20260619T1045Z-direct-no-rerank-mixed-source-qmd-prelude-saved-summary.json` from local bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json`, rerendered it beside the raw bundle, and confirmed the human reread now preserves both `qmd_expansion_prelude_variants` and distinct per-report `qmd-prelude=[...]` lines for the saved-summary versus raw-bundle branches.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This closes one more mixed-input human-reread evidence gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 10:16 UTC
 
 - Fresh 2026-06-19 10:16 UTC testing/review follow-through stayed narrow on the deduped saved-summary-first direct live-qmd broader query-shaped-corpus reread seam and asked one focused question only: when an identical raw bundle or second saved summary wins dedupe, does the surviving reread still keep the checked saved-summary provenance visible enough to review without reopening JSON?

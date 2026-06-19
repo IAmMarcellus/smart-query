@@ -1411,6 +1411,8 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"match={report.get('default_exact_match')} "
             f"qmd={','.join(report.get('qmd_order') or []) or '<none>'} "
             f"smart-query={','.join(report.get('smart_query_order') or []) or '<none>'} "
+            "qmd-prelude="
+            f"{json.dumps(report.get('qmd_expansion_prelude') or [], ensure_ascii=False)} "
             "smart-query-prelude="
             f"{json.dumps(report.get('smart_query_expansion_prelude') or [], ensure_ascii=False)}"
         )

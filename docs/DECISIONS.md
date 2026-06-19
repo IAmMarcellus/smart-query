@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Keep mixed-source saved-summary human rereads explicit about qmd prelude witnesses
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a saved-summary report and raw local bundle share the same bundle label but differ in `qmd_expansion_prelude`, human stdout must render that `qmd-prelude=...` witness on each per-report line too instead of leaving the distinction recoverable only from JSON or aggregate variant arrays.
+- Use that explicit qmd-prelude surface to keep saved-summary-first parity rereads reviewable before reopening live reruns or runtime work.
+
 ## 2026-06-19 — Preserve deduped saved-summary provenance on surviving direct-variability rereads
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When an identical raw bundle or later saved summary wins direct-summary dedupe, preserve the merged saved-summary input provenance on the surviving report/root/latest-run fields and human report lines instead of silently dropping which checked saved summary participated.
