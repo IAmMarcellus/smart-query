@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Keep standalone rebuild stdout aligned with the full carried direct-variability summary surface
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a broader-family report is rebuilt from prior checked summaries, preserve the full carried direct-variability summary surface in human stdout too — not just provenance or one newest-run witness subset — including aggregate counts, order relations, variant fanout, document pools, replay/default match counts, latest-run branch orders/flags, classification, and the recommended next-step text.
+- Use that fuller standalone rebuild output to keep saved-summary-first rereads JSON-free and reuse-friendly before reopening live reruns or runtime work.
+
 ## 2026-06-18 — Keep standalone rebuild stdout explicit about the direct keep-runtime-fixed diagnosis
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a broader-family report is rebuilt from prior checked summaries, preserve the carried direct-variability runtime posture / justification / stable-pool diagnosis / ordering / newest-run witnesses in human stdout too instead of leaving them recoverable only from rebuilt JSON.

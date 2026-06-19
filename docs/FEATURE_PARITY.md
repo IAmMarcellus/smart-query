@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 00:45 UTC
+
+- Fresh 2026-06-19 00:45 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and finished the standalone rebuild stdout carry surface instead of spending another live rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py tests/test_rebuild_query_expand_broader_family_reports.py`, `python3 -m unittest tests.test_rebuild_query_expand_broader_family_reports`, and `python3 -m pytest -q tests/test_rebuild_query_expand_broader_family_reports.py`.
+- [x] The standalone rebuild path now keeps essentially the full carried direct-variability summary visible in human stdout too: rebuilt report JSON already preserved the aggregate counts / order relations / variant arrays and frequencies / document pools / replay-vs-qmd-default match counts plus the latest run's orders, match flags, reuse flags, classification, recommended next step, and summary text, and now stdout mirrors that same evidence beside the saved-summary provenance and exact summarizer command witnesses.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, use the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen live reruns or candidate-limit/no-rerank runtime work unless those rebuild-/refresh-stdout-carried witnesses begin repeating one stable smart-query-side defect.
+
 ## Evidence gathered on 2026-06-19 00:24 UTC
 
 - Fresh 2026-06-19 00:24 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and verified one remaining standalone rebuild newest-run reuse carry gap instead of spending another live rerun.

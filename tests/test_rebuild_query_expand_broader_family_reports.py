@@ -70,6 +70,41 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_saved_summary_input_count": 1,
                         "direct_variability_latest_run_report_source_kind": "saved_summary_json",
                         "direct_variability_latest_run_source_summary_input": "/tmp/direct-summary.json",
+                        "direct_variability_run_count": 9,
+                        "direct_variability_qmd_default_order_relation": "changed",
+                        "direct_variability_smart_query_default_order_relation": "stable",
+                        "direct_variability_exact_match_count": 3,
+                        "direct_variability_mismatch_count": 6,
+                        "direct_variability_qmd_default_order_variants": [
+                            ["epsilon.md", "beta.md"],
+                            ["zeta.md", "epsilon.md"],
+                        ],
+                        "direct_variability_smart_query_default_order_variants": [
+                            ["epsilon.md", "beta.md"],
+                        ],
+                        "direct_variability_qmd_default_order_variant_frequencies": [
+                            {"order": ["epsilon.md", "beta.md"], "count": 3},
+                            {"order": ["zeta.md", "epsilon.md"], "count": 1},
+                        ],
+                        "direct_variability_smart_query_default_order_variant_frequencies": [
+                            {"order": ["epsilon.md", "beta.md"], "count": 9},
+                        ],
+                        "direct_variability_qmd_replay_order_variants": [["beta.md", "epsilon.md"]],
+                        "direct_variability_smart_query_replay_order_variants": [["epsilon.md", "beta.md"]],
+                        "direct_variability_smart_query_replay_lex_only_order_variants": [["epsilon.md", "beta.md"]],
+                        "direct_variability_smart_query_replay_vec_only_order_variants": [["epsilon.md", "beta.md"]],
+                        "direct_variability_qmd_after_llm_cache_reset_order_variants": [["zeta.md", "epsilon.md"]],
+                        "direct_variability_smart_query_after_llm_cache_reset_order_variants": [["epsilon.md", "beta.md"]],
+                        "direct_variability_qmd_expansion_prelude_variants": [["expand", "broader"]],
+                        "direct_variability_qmd_default_document_pool": ["beta.md", "epsilon.md", "zeta.md"],
+                        "direct_variability_smart_query_default_document_pool": ["beta.md", "epsilon.md"],
+                        "direct_variability_shared_default_document_pool": ["beta.md", "epsilon.md"],
+                        "direct_variability_qmd_replay_matches_qmd_default_count": 3,
+                        "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count": 4,
+                        "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count": 0,
+                        "direct_variability_smart_query_replay_matches_qmd_default_count": 0,
+                        "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count": 1,
+                        "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count": 1,
                         "direct_variability_runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
                         "direct_variability_runtime_retarget_justified": False,
                         "direct_variability_safe_to_call_slice_stable": False,
@@ -77,15 +112,40 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_report_ordering_strategy": "bundle_label_sequence_ascending",
                         "direct_variability_latest_run_bundle_label": "1781777424671231421-1438148",
                         "direct_variability_latest_run_default_exact_match": False,
+                        "direct_variability_latest_run_qmd_order": ["zeta.md", "epsilon.md"],
+                        "direct_variability_latest_run_smart_query_order": ["epsilon.md", "beta.md"],
+                        "direct_variability_latest_run_qmd_replay_order": ["beta.md", "epsilon.md"],
+                        "direct_variability_latest_run_smart_query_replay_order": ["epsilon.md", "beta.md"],
+                        "direct_variability_latest_run_smart_query_replay_lex_only_order": ["epsilon.md", "beta.md"],
+                        "direct_variability_latest_run_smart_query_replay_vec_only_order": ["epsilon.md", "beta.md"],
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
+                        "direct_variability_latest_run_smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
+                        "direct_variability_latest_run_qmd_expansion_prelude": ["expand", "broader"],
                         "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_default_pair_seen_before_latest_run": True,
+                        "direct_variability_latest_run_qmd_replay_matches_qmd_default": False,
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default": True,
+                        "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": False,
+                        "direct_variability_latest_run_smart_query_replay_matches_qmd_default": False,
+                        "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default": False,
+                        "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default": False,
                         "direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_replay_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": True,
+                        "direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count": False,
+                        "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
+                        "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count": False,
+                        "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count": False,
+                        "direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": False,
+                        "direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": False,
+                        "direct_variability_latest_run_classification": "qmd_only_new_default_variant",
                         "direct_variability_latest_run_discussion_value": "widens_qmd_branch_family",
+                        "direct_variability_recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
+                        "direct_variability_summary_text": "qmd default widened while smart-query default stayed fixed",
                     }
                 )
                 + "\n",
@@ -161,6 +221,25 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                     report["direct_variability_status"],
                     "qmd_default_instability_keep_runtime_fixed",
                 )
+                self.assertEqual(report["direct_variability_run_count"], 9)
+                self.assertEqual(
+                    report["direct_variability_qmd_default_order_relation"],
+                    "changed",
+                )
+                self.assertEqual(
+                    report["direct_variability_smart_query_default_order_relation"],
+                    "stable",
+                )
+                self.assertEqual(report["direct_variability_exact_match_count"], 3)
+                self.assertEqual(report["direct_variability_mismatch_count"], 6)
+                self.assertEqual(
+                    report["direct_variability_qmd_default_document_pool"],
+                    ["beta.md", "epsilon.md", "zeta.md"],
+                )
+                self.assertEqual(
+                    report["direct_variability_shared_default_document_pool"],
+                    ["beta.md", "epsilon.md"],
+                )
                 self.assertEqual(
                     report["direct_variability_runtime_retarget_posture"],
                     "qmd_default_instability_keep_runtime_fixed",
@@ -180,6 +259,21 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                     "1781777424671231421-1438148",
                 )
                 self.assertFalse(report["direct_variability_latest_run_default_exact_match"])
+                self.assertEqual(
+                    report["direct_variability_latest_run_qmd_order"],
+                    ["zeta.md", "epsilon.md"],
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_smart_query_order"],
+                    ["epsilon.md", "beta.md"],
+                )
+                self.assertTrue(
+                    report["direct_variability_latest_run_default_pair_seen_before_latest_run"]
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_classification"],
+                    "qmd_only_new_default_variant",
+                )
                 self.assertTrue(
                     report[
                         "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
@@ -263,6 +357,34 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "direct_variability_run_count=9",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_qmd_default_order_relation=changed",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_smart_query_default_order_relation=stable",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_exact_match_count=3",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_mismatch_count=6",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_qmd_default_order_variant_frequencies=[{"order": ["epsilon.md", "beta.md"], "count": 3}, {"order": ["zeta.md", "epsilon.md"], "count": 1}]',
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_qmd_default_document_pool=beta.md,epsilon.md,zeta.md",
+                stdout_text,
+            )
+            self.assertIn(
                 "direct_variability_runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
                 stdout_text,
             )
@@ -288,6 +410,18 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_default_exact_match=False",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_qmd_order=zeta.md,epsilon.md",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_smart_query_order=epsilon.md,beta.md",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_default_pair_seen_before_latest_run=True",
                 stdout_text,
             )
             self.assertIn(
@@ -323,7 +457,19 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
+                "direct_variability_latest_run_classification=qmd_only_new_default_variant",
+                stdout_text,
+            )
+            self.assertIn(
                 "direct_variability_latest_run_discussion_value=widens_qmd_branch_family",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_recommended_next_step=Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_summary_text=qmd default widened while smart-query default stayed fixed",
                 stdout_text,
             )
 

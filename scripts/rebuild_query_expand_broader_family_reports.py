@@ -232,6 +232,131 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_status="
             f"{metadata['direct_variability_status']}"
         )
+    if metadata.get("direct_variability_run_count") is not None:
+        print(
+            "direct_variability_run_count="
+            f"{metadata['direct_variability_run_count']}"
+        )
+    if metadata.get("direct_variability_qmd_default_order_relation") is not None:
+        print(
+            "direct_variability_qmd_default_order_relation="
+            f"{metadata['direct_variability_qmd_default_order_relation']}"
+        )
+    if metadata.get("direct_variability_smart_query_default_order_relation") is not None:
+        print(
+            "direct_variability_smart_query_default_order_relation="
+            f"{metadata['direct_variability_smart_query_default_order_relation']}"
+        )
+    if metadata.get("direct_variability_exact_match_count") is not None:
+        print(
+            "direct_variability_exact_match_count="
+            f"{metadata['direct_variability_exact_match_count']}"
+        )
+    if metadata.get("direct_variability_mismatch_count") is not None:
+        print(
+            "direct_variability_mismatch_count="
+            f"{metadata['direct_variability_mismatch_count']}"
+        )
+    if metadata.get("direct_variability_qmd_default_order_variants") is not None:
+        print(
+            "direct_variability_qmd_default_order_variants="
+            f"{json.dumps(metadata['direct_variability_qmd_default_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_default_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_default_order_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_default_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_qmd_default_order_variant_frequencies") is not None:
+        print(
+            "direct_variability_qmd_default_order_variant_frequencies="
+            f"{json.dumps(metadata['direct_variability_qmd_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_default_order_variant_frequencies") is not None:
+        print(
+            "direct_variability_smart_query_default_order_variant_frequencies="
+            f"{json.dumps(metadata['direct_variability_smart_query_default_order_variant_frequencies'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_qmd_replay_order_variants") is not None:
+        print(
+            "direct_variability_qmd_replay_order_variants="
+            f"{json.dumps(metadata['direct_variability_qmd_replay_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_order_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_replay_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_lex_only_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_lex_only_order_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_replay_lex_only_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_vec_only_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_replay_vec_only_order_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_replay_vec_only_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_qmd_after_llm_cache_reset_order_variants") is not None:
+        print(
+            "direct_variability_qmd_after_llm_cache_reset_order_variants="
+            f"{json.dumps(metadata['direct_variability_qmd_after_llm_cache_reset_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_after_llm_cache_reset_order_variants") is not None:
+        print(
+            "direct_variability_smart_query_after_llm_cache_reset_order_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_after_llm_cache_reset_order_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_qmd_expansion_prelude_variants") is not None:
+        print(
+            "direct_variability_qmd_expansion_prelude_variants="
+            f"{json.dumps(metadata['direct_variability_qmd_expansion_prelude_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_qmd_default_document_pool") is not None:
+        print(
+            "direct_variability_qmd_default_document_pool="
+            f"{','.join(metadata['direct_variability_qmd_default_document_pool'])}"
+        )
+    if metadata.get("direct_variability_smart_query_default_document_pool") is not None:
+        print(
+            "direct_variability_smart_query_default_document_pool="
+            f"{','.join(metadata['direct_variability_smart_query_default_document_pool'])}"
+        )
+    if metadata.get("direct_variability_shared_default_document_pool") is not None:
+        print(
+            "direct_variability_shared_default_document_pool="
+            f"{','.join(metadata['direct_variability_shared_default_document_pool'])}"
+        )
+    if metadata.get("direct_variability_qmd_replay_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_qmd_replay_matches_qmd_default_count="
+            f"{metadata['direct_variability_qmd_replay_matches_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count="
+            f"{metadata['direct_variability_qmd_after_llm_cache_reset_matches_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count="
+            f"{metadata['direct_variability_smart_query_after_llm_cache_reset_matches_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_matches_qmd_default_count="
+            f"{metadata['direct_variability_smart_query_replay_matches_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_lex_only_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_lex_only_matches_qmd_default_count="
+            f"{metadata['direct_variability_smart_query_replay_lex_only_matches_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_smart_query_replay_vec_only_matches_qmd_default_count") is not None:
+        print(
+            "direct_variability_smart_query_replay_vec_only_matches_qmd_default_count="
+            f"{metadata['direct_variability_smart_query_replay_vec_only_matches_qmd_default_count']}"
+        )
     if metadata.get("direct_variability_runtime_retarget_posture") is not None:
         print(
             "direct_variability_runtime_retarget_posture="
@@ -267,6 +392,51 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_default_exact_match="
             f"{metadata['direct_variability_latest_run_default_exact_match']}"
         )
+    if metadata.get("direct_variability_latest_run_qmd_order") is not None:
+        print(
+            "direct_variability_latest_run_qmd_order="
+            f"{','.join(metadata['direct_variability_latest_run_qmd_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_order="
+            f"{','.join(metadata['direct_variability_latest_run_smart_query_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_replay_order") is not None:
+        print(
+            "direct_variability_latest_run_qmd_replay_order="
+            f"{','.join(metadata['direct_variability_latest_run_qmd_replay_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_order="
+            f"{','.join(metadata['direct_variability_latest_run_smart_query_replay_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_lex_only_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_lex_only_order="
+            f"{','.join(metadata['direct_variability_latest_run_smart_query_replay_lex_only_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_vec_only_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_vec_only_order="
+            f"{','.join(metadata['direct_variability_latest_run_smart_query_replay_vec_only_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_after_llm_cache_reset_order") is not None:
+        print(
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_order="
+            f"{','.join(metadata['direct_variability_latest_run_qmd_after_llm_cache_reset_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_order") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_order="
+            f"{','.join(metadata['direct_variability_latest_run_smart_query_after_llm_cache_reset_order'])}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_expansion_prelude") is not None:
+        print(
+            "direct_variability_latest_run_qmd_expansion_prelude="
+            f"{json.dumps(metadata['direct_variability_latest_run_qmd_expansion_prelude'], ensure_ascii=False)}"
+        )
     if metadata.get("direct_variability_latest_run_qmd_default_variant_seen_before_latest_run") is not None:
         print(
             "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run="
@@ -276,6 +446,41 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
         print(
             "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run="
             f"{metadata['direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_default_pair_seen_before_latest_run") is not None:
+        print(
+            "direct_variability_latest_run_default_pair_seen_before_latest_run="
+            f"{metadata['direct_variability_latest_run_default_pair_seen_before_latest_run']}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_replay_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_qmd_replay_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_qmd_replay_matches_qmd_default']}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_qmd_after_llm_cache_reset_matches_qmd_default']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_smart_query_after_llm_cache_reset_matches_qmd_default']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_matches_qmd_default']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_lex_only_matches_qmd_default']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_vec_only_matches_qmd_default']}"
         )
     if metadata.get("direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run") is not None:
         print(
@@ -307,10 +512,55 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run="
             f"{metadata['direct_variability_latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run']}"
         )
+    if metadata.get("direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_qmd_replay_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count="
+            f"{metadata['direct_variability_latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count']}"
+        )
+    if metadata.get("direct_variability_latest_run_classification") is not None:
+        print(
+            "direct_variability_latest_run_classification="
+            f"{metadata['direct_variability_latest_run_classification']}"
+        )
     if metadata.get("direct_variability_latest_run_discussion_value") is not None:
         print(
             "direct_variability_latest_run_discussion_value="
             f"{metadata['direct_variability_latest_run_discussion_value']}"
+        )
+    if metadata.get("direct_variability_recommended_next_step") is not None:
+        print(
+            "direct_variability_recommended_next_step="
+            f"{metadata['direct_variability_recommended_next_step']}"
+        )
+    if metadata.get("direct_variability_summary_text") is not None:
+        print(
+            "direct_variability_summary_text="
+            f"{metadata['direct_variability_summary_text']}"
         )
 
 
