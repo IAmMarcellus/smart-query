@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 08:48 UTC
+
+- Fresh 2026-06-19 08:48 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus reread seam and asked one focused question only: after the recent backfill work, do saved-summary human rereads now surface smart-query’s latest lex-only / vec-only replay witnesses explicitly enough to review without reopening JSON?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py` plus a focused 3-test `python3 -m unittest` shard covering the generic human-summary witness path, the saved-summary human reread path, and the recent candidate-limit saved-summary backfill regression.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: rerendered `/tmp/sq-20260617T0632Z-direct-candidate-limit-variability-summary.json` and `/tmp/sq-20260618T1613Z-direct-no-rerank-variability-summary.json` through human output and confirmed the new lines now print `latest run smart-query replay lex-only order` / `latest run smart-query replay vec-only order` directly for both saved-summary slices.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This closes one more saved-summary readability/evidence-protection gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 08:05 UTC
 
 - Fresh 2026-06-19 08:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one focused question only: does the older real wrapper shape that omitted smart-query’s lex-only / vec-only replay witnesses still preserve candidate-limit parity evidence when reread today?

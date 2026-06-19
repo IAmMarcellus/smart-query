@@ -353,6 +353,8 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             'latest run smart-query expansion prelude: ["lex: definition of retrieval"]',
             rendered,
         )
+        self.assertIn('latest run smart-query replay lex-only order: zeta.md,beta.md', rendered)
+        self.assertIn('latest run smart-query replay vec-only order: epsilon.md,beta.md', rendered)
         self.assertIn('latest run qmd after-reset order: epsilon.md,beta.md', rendered)
         self.assertIn('latest run smart-query after-reset order: epsilon.md,beta.md', rendered)
         self.assertIn(
@@ -1089,6 +1091,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertIn(
                 "latest run smart-query replay order: epsilon.md,beta.md,zeta.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run smart-query replay lex-only order: zeta.md,beta.md,epsilon.md",
+                rendered,
+            )
+            self.assertIn(
+                "latest run smart-query replay vec-only order: epsilon.md,beta.md,zeta.md",
                 rendered,
             )
             self.assertIn(

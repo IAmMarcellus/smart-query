@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Keep saved-summary human rereads explicit about smart-query replay lex-only / vec-only witnesses
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a saved direct-variability summary already carries or backfills `latest_run_smart_query_replay_lex_only_order` and `latest_run_smart_query_replay_vec_only_order`, human stdout must render those newest-run witnesses too instead of leaving them recoverable only from JSON/root fields.
+- Use that explicit human reread surface to keep saved-summary-first parity checks JSON-free and reviewable before reopening live reruns or runtime work.
+
 ## 2026-06-19 — Keep standalone rebuild stdout aligned with the full carried direct-variability summary surface
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a broader-family report is rebuilt from prior checked summaries, preserve the full carried direct-variability summary surface in human stdout too — not just provenance or one newest-run witness subset — including aggregate counts, order relations, variant fanout, document pools, replay/default match counts, latest-run branch orders/flags, classification, and the recommended next-step text.

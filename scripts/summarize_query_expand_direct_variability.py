@@ -1188,6 +1188,14 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         f"{','.join(summary.get('latest_run_smart_query_replay_order') or []) or '<none>'}"
     )
     lines.append(
+        "latest run smart-query replay lex-only order: "
+        f"{','.join(summary.get('latest_run_smart_query_replay_lex_only_order') or []) or '<none>'}"
+    )
+    lines.append(
+        "latest run smart-query replay vec-only order: "
+        f"{','.join(summary.get('latest_run_smart_query_replay_vec_only_order') or []) or '<none>'}"
+    )
+    lines.append(
         "latest run qmd after-reset order: "
         f"{','.join(summary.get('latest_run_qmd_after_llm_cache_reset_order') or []) or '<none>'}"
     )
