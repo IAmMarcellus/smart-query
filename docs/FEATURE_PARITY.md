@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 06:16 UTC
+
+- Fresh 2026-06-19 06:16 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank tooling seam and asked one focused question only: does the recent `smart_query_expansion_prelude` dedupe-key fix also hold on the mixed saved-summary + raw local-bundle path that parity rereads actually use?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py` plus a focused 5-test `python3 -m unittest` shard covering the saved-summary-only and mixed-input smart-query-prelude distinction cases.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: synthesized one saved-summary report from `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json` with only `smart_query_expansion_prelude` changed, reran `scripts/summarize_query_expand_direct_variability.py` against that saved summary plus the raw bundle, and confirmed `input_report_count=2`, `duplicate_report_count=0`, `run_count=2`, `report_source_kind_counts=[bundle_summary_json=1, saved_direct_variability_summary_report=1]`, `smart_query_expansion_prelude_variants=[["lex: synthetic saved-summary-only witness"], []]`, and intact raw local-qmd-backed latest-run witnesses (`latest_run_qmd_order=latest_run_smart_query_order=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md`, `latest_run_smart_query_expansion_prelude=[]`).
+- [~] No-rerank direct parity is still not safe to call stable. This closes a reread-evidence protection gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 04:09 UTC
 
 - Fresh 2026-06-19 04:09 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank seam after the recent `smart_query_expansion_prelude` plumbing change and spent the run on one rerender+bundle reread instead of another live rerun or runtime edit.

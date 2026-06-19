@@ -249,6 +249,7 @@ def report_dedup_key(report: dict[str, Any]) -> tuple[Any, ...]:
         tuple(report.get("qmd_after_llm_cache_reset_order") or []),
         tuple(report.get("smart_query_after_llm_cache_reset_order") or []),
         tuple(report.get("qmd_expansion_prelude") or []),
+        tuple(report.get("smart_query_expansion_prelude") or []),
     )
     if bundle_label:
         return content_key
