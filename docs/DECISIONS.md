@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Prefer raw-bundle authority for same-label latest-run root fields
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a saved-summary report and a raw local bundle share the same `bundle_label`, the summary root's `latest_run_*` fields must prefer the raw bundle's report authority instead of depending on input order or whichever same-label report happened to sort last incidentally.
+- Preserve any participating saved-summary provenance on that authoritative latest-run root/source line so mixed-source rereads stay reviewable without obscuring that the raw qmd-backed bundle owns the newest-run witnesses.
+
 ## 2026-06-19 — Keep mixed-source saved-summary human rereads explicit about qmd prelude witnesses
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a saved-summary report and raw local bundle share the same bundle label but differ in `qmd_expansion_prelude`, human stdout must render that `qmd-prelude=...` witness on each per-report line too instead of leaving the distinction recoverable only from JSON or aggregate variant arrays.

@@ -1778,6 +1778,89 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered,
             )
 
+    def test_main_same_bundle_latest_run_root_fields_prefer_raw_bundle_authority(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "1781799207840513192-1717003",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                qmd_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "delta.md", "gamma.md", "alpha.md"],
+                smart_query_replay_lex_only_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["zeta.md", "epsilon.md", "beta.md", "delta.md", "gamma.md", "alpha.md"],
+                qmd_after_reset_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+                smart_query_prelude=[],
+            )
+            embedded_report = MODULE.summarize_report(run_a)
+            embedded_report.pop("summary_json", None)
+            embedded_report["qmd_replay_order"] = [
+                "epsilon.md",
+                "beta.md",
+                "zeta.md",
+                "alpha.md",
+                "delta.md",
+                "gamma.md",
+            ]
+            embedded_report["smart_query_replay_order"] = [
+                "epsilon.md",
+                "beta.md",
+                "zeta.md",
+                "alpha.md",
+                "delta.md",
+                "gamma.md",
+            ]
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [embedded_report],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            reports = MODULE.collect_reports_from_inputs(
+                [
+                    str(run_a.parent),
+                    str(saved_summary_path),
+                ]
+            )
+            summary = MODULE.summarize_reports(reports)
+
+            self.assertEqual(
+                [report["report_source_kind"] for report in summary["reports"]],
+                [
+                    MODULE.REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY,
+                    MODULE.REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON,
+                ],
+            )
+            self.assertEqual(
+                summary["latest_run_report_source_kind"],
+                MODULE.REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON,
+            )
+            self.assertEqual(
+                summary["latest_run_source_summary_inputs"],
+                [str(saved_summary_path)],
+            )
+            self.assertEqual(
+                summary["latest_run_qmd_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+            )
+            self.assertEqual(
+                summary["latest_run_smart_query_replay_order"],
+                ["beta.md", "epsilon.md", "zeta.md", "delta.md", "gamma.md", "alpha.md"],
+            )
+            rendered = MODULE.render_human_summary(summary)
+            self.assertIn(
+                f'latest run report source: bundle_summary_json summary-json={run_a.resolve(strict=False)} saved-summary-inputs=["{saved_summary_path}"]',
+                rendered,
+            )
+
     def test_expand_summary_inputs_rejects_saved_summary_without_report_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)

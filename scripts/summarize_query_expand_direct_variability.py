@@ -395,6 +395,40 @@ def dedupe_reports(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]],
     return deduped_reports, duplicate_report_count
 
 
+def reorder_same_bundle_label_runs_by_authority(
+    reports: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if len(reports) <= 1:
+        return reports
+
+    reordered_reports: list[dict[str, Any]] = []
+    index = 0
+    while index < len(reports):
+        report = reports[index]
+        bundle_label = str(report.get("bundle_label") or "").strip()
+        run_end = index + 1
+        while run_end < len(reports):
+            next_bundle_label = str(reports[run_end].get("bundle_label") or "").strip()
+            if next_bundle_label != bundle_label:
+                break
+            run_end += 1
+
+        run = reports[index:run_end]
+        if bundle_label and len(run) > 1:
+            run = sorted(
+                run,
+                key=lambda candidate: (
+                    report_source_priority(candidate),
+                    report_richness_score(candidate),
+                    int(candidate["input_position"]),
+                ),
+            )
+        reordered_reports.extend(run)
+        index = run_end
+
+    return reordered_reports
+
+
 def order_reports_for_analysis(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
     reports_with_input_positions: list[dict[str, Any]] = []
     for input_position, report in enumerate(reports, start=1):
@@ -416,8 +450,10 @@ def order_reports_for_analysis(reports: list[dict[str, Any]]) -> tuple[list[dict
         )
         ordering_strategy = "bundle_label_sequence_ascending"
     else:
-        ordered_reports = reports_with_input_positions
+        ordered_reports = list(reports_with_input_positions)
         ordering_strategy = "input_order"
+
+    ordered_reports = reorder_same_bundle_label_runs_by_authority(ordered_reports)
 
     for analysis_position, report in enumerate(ordered_reports, start=1):
         report["analysis_position"] = analysis_position
@@ -1020,6 +1056,15 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     )
     latest_run_effect = summarize_latest_run_effect(reports)
     latest_report = reports[-1]
+    latest_bundle_label = str(latest_report.get("bundle_label") or "").strip()
+    latest_bundle_reports = [
+        report
+        for report in reports
+        if str(report.get("bundle_label") or "").strip() == latest_bundle_label
+    ]
+    latest_run_source_summary_inputs = merge_report_source_summary_inputs(
+        *(latest_bundle_reports or [latest_report])
+    )
 
     summary = {
         "label_set": labels,
@@ -1059,7 +1104,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_source_summary_input": (
             str(latest_report.get("source_summary_input") or "").strip() or None
         ),
-        "latest_run_source_summary_inputs": collect_report_source_summary_inputs(latest_report),
+        "latest_run_source_summary_inputs": latest_run_source_summary_inputs,
         "latest_run_summary_json": (
             str(latest_report.get("summary_json") or "").strip() or None
         ),

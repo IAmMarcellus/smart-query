@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 16:15 UTC
+
+- Fresh 2026-06-19 16:15 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: when both inputs share the same checked bundle label, do the summary root's newest-run fields stay anchored to the raw local bundle regardless of input order?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, then reran a focused 6-test `python3 -m unittest` shard covering saved-summary newest-run witnesses, deduped provenance carry, mixed-source source/prelude/replay distinctness, and the new same-label latest-run authority regression.
+- [x] The fresh local-qmd comparison stayed concrete: reran `python3 scripts/summarize_query_expand_direct_variability.py target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003 /tmp/sq-20260619T1545Z-direct-no-rerank-mixed-source-replay-witness-saved-summary.json | grep -E 'latest run report source:|latest run qmd replay order:|latest run smart-query replay order:|latest run smart-query replay lex-only order:|latest run smart-query replay vec-only order:'` and confirmed the root latest-run line now stays `bundle_summary_json ... saved-summary-inputs=[...]` while the replay witnesses match the raw qmd-backed bundle.
+- [x] Same-label mixed-source rereads now preserve the right authority split: per-report lines still keep both saved-summary and raw-bundle witnesses distinct, but the summary-root newest-run fields no longer drift with input order and instead stay pinned to the raw bundle's checked latest-run replay family.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run tightened newest-run authority on mixed-source rereads; it did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 16:05 UTC
 
 - Fresh 2026-06-19 16:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank seam and asked one focused question only: does the saved 12-run reread now make it explicit that the current instability call comes from twelve distinct checked local-qmd-backed bundles rather than same-bundle reuse or hidden duplicates?
