@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 04:09 UTC
+
+- Fresh 2026-06-19 04:09 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank seam after the recent `smart_query_expansion_prelude` plumbing change and spent the run on one rerender+bundle reread instead of another live rerun or runtime edit.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py` plus `python3 -m unittest tests.test_summarize_query_expand_direct_variability.SummarizeQueryExpandDirectVariabilityTests.test_render_human_summary_includes_qmd_expansion_prelude_and_latest_run_witnesses tests.test_summarize_query_expand_direct_variability.SummarizeQueryExpandDirectVariabilityTests.test_main_saved_direct_variability_summary_renders_human_latest_run_witnesses`.
+- [x] The fresh local-qmd comparison still keeps the same no-rerank runtime call, now explicitly with the new smart-query prelude witness: rerendered `/tmp/sq-20260618T1613Z-direct-no-rerank-variability-summary.json` into `/tmp/sq-20260619T0409Z-direct-no-rerank-variability-summary-rerendered-with-smart-query-prelude.json` and `.txt`, and latest bundle `1781799207840513192-1717003` still matched on normalized qmd/smart-query default orders, qmd replay, smart-query replay, smart-query lex-only replay, smart-query vec-only replay, qmd after-reset, qmd expansion prelude, and `smart_query_expansion_prelude=[]` (`smart_query_expansion_prelude_variants=[[]]`).
+- [~] No-rerank direct parity is still not safe to call stable. The saved 12-run summary still reads `qmd_default changed (5 variants)` while `smart_query_default` stays fixed, `exact_matches=6/12`, `qmd_replay_matches=4/12`, `smart_query_replay_matches=1/12`, `smart_query_replay_vec_matches=0/12`, stable-pool diagnosis remains `qmd_variants_rotate_within_stable_smart_query_default_pool`, and newest bundle `1781799207840513192-1717003` only repeats the existing exact-match branch (`latest_run_discussion_value=repeats_existing_exact_match_branch`), so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 02:14 UTC
 
 - Fresh 2026-06-19 02:14 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit seam and spent one checked ignored rerun plus one saved-summary+bundle reread instead of more tooling work.
