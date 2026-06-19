@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Keep saved-summary human rereads explicit about default variant and stable-pool context
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a saved direct-variability summary already carries qmd / smart-query default variant arrays and frequencies plus the stable smart-query reference-pool relation, human stdout must render that aggregate default/pool context too instead of leaving it recoverable only from JSON/root fields.
+- Use that explicit human reread surface to keep saved-summary-first parity checks JSON-free and reviewable before reopening live reruns or runtime work.
+
 ## 2026-06-19 — Keep saved-summary human rereads explicit about smart-query replay lex-only / vec-only witnesses
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a saved direct-variability summary already carries or backfills `latest_run_smart_query_replay_lex_only_order` and `latest_run_smart_query_replay_vec_only_order`, human stdout must render those newest-run witnesses too instead of leaving them recoverable only from JSON/root fields.

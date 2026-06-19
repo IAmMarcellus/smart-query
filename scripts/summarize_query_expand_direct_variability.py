@@ -1061,6 +1061,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
 def render_human_summary(summary: dict[str, Any]) -> str:
     qmd_expansion_prelude_variants = summary.get("qmd_expansion_prelude_variants") or []
     smart_query_expansion_prelude_variants = summary.get("smart_query_expansion_prelude_variants") or []
+    qmd_default_order_variants = summary.get("qmd_default_order_variants") or []
+    smart_query_default_order_variants = summary.get("smart_query_default_order_variants") or []
     lines = [
         f"status: {summary['status']}",
         f"labels: {', '.join(summary.get('label_set') or []) or '<none>'}",
@@ -1075,11 +1077,39 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         ),
         (
             "qmd default variants: "
-            f"{len(summary.get('qmd_default_order_variants') or [])}"
+            f"{len(qmd_default_order_variants)}"
         ),
         (
             "smart-query default variants: "
-            f"{len(summary.get('smart_query_default_order_variants') or [])}"
+            f"{len(smart_query_default_order_variants)}"
+        ),
+        (
+            "qmd default order variants: "
+            f"{json.dumps(qmd_default_order_variants, ensure_ascii=False)}"
+        ),
+        (
+            "smart-query default order variants: "
+            f"{json.dumps(smart_query_default_order_variants, ensure_ascii=False)}"
+        ),
+        (
+            "qmd default variant frequencies: "
+            f"{json.dumps(summary.get('qmd_default_order_variant_frequencies') or [], ensure_ascii=False)}"
+        ),
+        (
+            "smart-query default variant frequencies: "
+            f"{json.dumps(summary.get('smart_query_default_order_variant_frequencies') or [], ensure_ascii=False)}"
+        ),
+        (
+            "qmd default document pool: "
+            f"{','.join(summary.get('qmd_default_document_pool') or []) or '<none>'}"
+        ),
+        (
+            "smart-query default document pool: "
+            f"{','.join(summary.get('smart_query_default_document_pool') or []) or '<none>'}"
+        ),
+        (
+            "shared default document pool: "
+            f"{','.join(summary.get('shared_default_document_pool') or []) or '<none>'}"
         ),
         (
             "qmd replay matches qmd default: "
@@ -1264,6 +1294,26 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     )
     relation = summary.get("qmd_vs_stable_smart_query_default_relation") or {}
     if relation:
+        lines.append(
+            "stable smart-query default reference order: "
+            f"{','.join(relation.get('stable_reference_order') or []) or '<none>'}"
+        )
+        lines.append(
+            "stable smart-query default reference pool: "
+            f"{','.join(relation.get('stable_reference_document_pool') or []) or '<none>'}"
+        )
+        lines.append(
+            "qmd variants within stable smart-query default pool: "
+            f"{relation.get('qmd_variants_within_stable_reference_pool', 'unavailable')}"
+        )
+        lines.append(
+            "qmd variants same length as stable smart-query default: "
+            f"{relation.get('qmd_variants_same_length_as_stable_reference', 'unavailable')}"
+        )
+        lines.append(
+            "qmd variant pool relations: "
+            f"{json.dumps(relation.get('qmd_variant_pool_relations') or [], ensure_ascii=False)}"
+        )
         outside_pool = relation.get("qmd_documents_outside_stable_reference_pool") or []
         lines.append(
             "qmd docs outside stable smart-query default pool: "

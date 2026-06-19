@@ -338,6 +338,25 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         rendered = MODULE.render_human_summary(summary)
 
         self.assertIn(
+            'qmd default order variants: [["epsilon.md", "alpha.md"], ["epsilon.md", "beta.md"]]',
+            rendered,
+        )
+        self.assertIn(
+            'smart-query default order variants: [["epsilon.md", "beta.md"]]',
+            rendered,
+        )
+        self.assertIn(
+            'qmd default variant frequencies: [{"order": ["epsilon.md", "alpha.md"], "count": 1, "bundle_labels": ["run-a"], "default_exact_match_count": 0}, {"order": ["epsilon.md", "beta.md"], "count": 1, "bundle_labels": ["run-b"], "default_exact_match_count": 1}]',
+            rendered,
+        )
+        self.assertIn(
+            'smart-query default variant frequencies: [{"order": ["epsilon.md", "beta.md"], "count": 2, "bundle_labels": ["run-a", "run-b"], "default_exact_match_count": 1}]',
+            rendered,
+        )
+        self.assertIn('qmd default document pool: epsilon.md,alpha.md,beta.md', rendered)
+        self.assertIn('smart-query default document pool: epsilon.md,beta.md', rendered)
+        self.assertIn('shared default document pool: epsilon.md,beta.md', rendered)
+        self.assertIn(
             'qmd expansion prelude variants: [["expand: retrieval", "lex: definition of retrieval in data"], ["expand: retrieval", "lex: definition of retrieval"]]',
             rendered,
         )
@@ -367,6 +386,26 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertIn(
             'latest run replay/order variants seen before: qmd_replay=False, qmd_after_reset=False, smart_query_after_reset=True, smart_query_replay=False, smart_query_replay_lex_only=False, smart_query_replay_vec_only=True',
+            rendered,
+        )
+        self.assertIn(
+            'stable smart-query default reference order: epsilon.md,beta.md',
+            rendered,
+        )
+        self.assertIn(
+            'stable smart-query default reference pool: epsilon.md,beta.md',
+            rendered,
+        )
+        self.assertIn(
+            'qmd variants within stable smart-query default pool: False',
+            rendered,
+        )
+        self.assertIn(
+            'qmd variants same length as stable smart-query default: True',
+            rendered,
+        )
+        self.assertIn(
+            'qmd variant pool relations: [{"order": ["epsilon.md", "alpha.md"], "within_stable_reference_pool": false, "documents_outside_stable_reference_pool": ["alpha.md"]}, {"order": ["epsilon.md", "beta.md"], "within_stable_reference_pool": true, "documents_outside_stable_reference_pool": []}]',
             rendered,
         )
 
@@ -1064,6 +1103,18 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "report sources: saved_direct_variability_summary_report=2",
                 rendered,
             )
+            self.assertIn(
+                'qmd default order variants: [["epsilon.md", "alpha.md", "zeta.md"], ["epsilon.md", "beta.md", "zeta.md"]]',
+                rendered,
+            )
+            self.assertIn(
+                'smart-query default order variants: [["epsilon.md", "beta.md", "zeta.md"]]',
+                rendered,
+            )
+            self.assertIn(
+                'shared default document pool: epsilon.md,zeta.md,beta.md',
+                rendered,
+            )
             self.assertIn("saved summary inputs used: 1", rendered)
             self.assertIn(
                 f"saved summary input paths: [\"{saved_summary_path}\"]",
@@ -1115,6 +1166,14 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertIn(
                 'latest run qmd expansion prelude: ["expand: retrieval", "lex: definition of retrieval"]',
+                rendered,
+            )
+            self.assertIn(
+                'stable smart-query default reference order: epsilon.md,beta.md,zeta.md',
+                rendered,
+            )
+            self.assertIn(
+                'qmd variant pool relations: [{"order": ["epsilon.md", "alpha.md", "zeta.md"], "within_stable_reference_pool": false, "documents_outside_stable_reference_pool": ["alpha.md"]}, {"order": ["epsilon.md", "beta.md", "zeta.md"], "within_stable_reference_pool": true, "documents_outside_stable_reference_pool": []}]',
                 rendered,
             )
 
