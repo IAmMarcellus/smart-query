@@ -194,6 +194,35 @@ def write_json_object(path: pathlib.Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+DIRECT_VARIABILITY_PAYLOAD_PASSTHROUGH_EXCLUDED_KEYS = {
+    "summary",
+    "latest_run_effect",
+    "qmd_vs_stable_smart_query_default_relation",
+}
+
+
+def copy_missing_direct_variability_fields(
+    destination: dict[str, object],
+    source: dict[str, object],
+) -> None:
+    for key, value in source.items():
+        if not key.startswith("direct_variability_"):
+            continue
+        if key in destination or value is None:
+            continue
+        destination[key] = value
+
+
+def copy_missing_direct_variability_payload_fields(
+    summary: dict[str, object],
+    payload: dict[str, object],
+) -> None:
+    for key, value in payload.items():
+        if key in DIRECT_VARIABILITY_PAYLOAD_PASSTHROUGH_EXCLUDED_KEYS or value is None:
+            continue
+        summary.setdefault(f"direct_variability_{key}", value)
+
+
 def infer_report_output_prefix(report_json_path: pathlib.Path) -> pathlib.Path:
     report_path = report_json_path.expanduser()
     name = report_path.name
@@ -6662,6 +6691,9 @@ def annotate_rebuilt_report(
             "direct_variability_qmd_expansion_prelude_variants": summary.get(
                 "direct_variability_qmd_expansion_prelude_variants"
             ),
+            "direct_variability_smart_query_expansion_prelude_variants": summary.get(
+                "direct_variability_smart_query_expansion_prelude_variants"
+            ),
             "direct_variability_qmd_default_document_pool": summary.get(
                 "direct_variability_qmd_default_document_pool"
             ),
@@ -6742,6 +6774,9 @@ def annotate_rebuilt_report(
             ),
             "direct_variability_latest_run_qmd_expansion_prelude": summary.get(
                 "direct_variability_latest_run_qmd_expansion_prelude"
+            ),
+            "direct_variability_latest_run_smart_query_expansion_prelude": summary.get(
+                "direct_variability_latest_run_smart_query_expansion_prelude"
             ),
             "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run": summary.get(
                 "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
@@ -8113,6 +8148,7 @@ def annotate_rebuilt_report(
                 ),
             }
         )
+    copy_missing_direct_variability_fields(report, summary)
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -11641,6 +11677,9 @@ def main() -> int:
         summary["direct_variability_qmd_expansion_prelude_variants"] = direct_variability_payload.get(
             "qmd_expansion_prelude_variants"
         )
+        summary["direct_variability_smart_query_expansion_prelude_variants"] = direct_variability_payload.get(
+            "smart_query_expansion_prelude_variants"
+        )
         summary["direct_variability_qmd_default_document_pool"] = direct_variability_payload.get(
             "qmd_default_document_pool"
         )
@@ -11739,6 +11778,12 @@ def main() -> int:
         summary["direct_variability_latest_run_qmd_expansion_prelude"] = direct_variability_payload.get(
             "latest_run_qmd_expansion_prelude",
             direct_variability_latest_run_effect.get("qmd_expansion_prelude"),
+        )
+        summary[
+            "direct_variability_latest_run_smart_query_expansion_prelude"
+        ] = direct_variability_payload.get(
+            "latest_run_smart_query_expansion_prelude",
+            direct_variability_latest_run_effect.get("smart_query_expansion_prelude"),
         )
         summary[
             "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"
@@ -11897,6 +11942,7 @@ def main() -> int:
             "recommended_next_step"
         )
         summary["direct_variability_summary_text"] = direct_variability_payload.get("summary")
+        copy_missing_direct_variability_payload_fields(summary, direct_variability_payload)
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     for report_path in (pair_json, family_json, current_code_reread_json):
@@ -12046,6 +12092,11 @@ def main() -> int:
             "direct_variability_qmd_expansion_prelude_variants="
             f"{json.dumps(summary['direct_variability_qmd_expansion_prelude_variants'], ensure_ascii=False)}"
         )
+    if summary.get("direct_variability_smart_query_expansion_prelude_variants") is not None:
+        print(
+            "direct_variability_smart_query_expansion_prelude_variants="
+            f"{json.dumps(summary['direct_variability_smart_query_expansion_prelude_variants'], ensure_ascii=False)}"
+        )
     if summary.get("direct_variability_qmd_default_document_pool") is not None:
         print(
             "direct_variability_qmd_default_document_pool="
@@ -12170,6 +12221,11 @@ def main() -> int:
         print(
             "direct_variability_latest_run_qmd_expansion_prelude="
             f"{json.dumps(summary['direct_variability_latest_run_qmd_expansion_prelude'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_latest_run_smart_query_expansion_prelude") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_expansion_prelude="
+            f"{json.dumps(summary['direct_variability_latest_run_smart_query_expansion_prelude'], ensure_ascii=False)}"
         )
     if summary.get("direct_variability_latest_run_qmd_default_variant_seen_before_latest_run") is not None:
         print(

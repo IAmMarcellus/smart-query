@@ -96,6 +96,7 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_qmd_after_llm_cache_reset_order_variants": [["zeta.md", "epsilon.md"]],
                         "direct_variability_smart_query_after_llm_cache_reset_order_variants": [["epsilon.md", "beta.md"]],
                         "direct_variability_qmd_expansion_prelude_variants": [["expand", "broader"]],
+                        "direct_variability_smart_query_expansion_prelude_variants": [["lex", "broader"]],
                         "direct_variability_qmd_default_document_pool": ["beta.md", "epsilon.md", "zeta.md"],
                         "direct_variability_smart_query_default_document_pool": ["beta.md", "epsilon.md"],
                         "direct_variability_shared_default_document_pool": ["beta.md", "epsilon.md"],
@@ -121,6 +122,7 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_latest_run_qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
                         "direct_variability_latest_run_smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                         "direct_variability_latest_run_qmd_expansion_prelude": ["expand", "broader"],
+                        "direct_variability_latest_run_smart_query_expansion_prelude": ["lex", "broader"],
                         "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_smart_query_default_variant_seen_before_latest_run": True,
                         "direct_variability_latest_run_default_pair_seen_before_latest_run": True,
@@ -266,6 +268,14 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 self.assertEqual(
                     report["direct_variability_latest_run_smart_query_order"],
                     ["epsilon.md", "beta.md"],
+                )
+                self.assertEqual(
+                    report["direct_variability_smart_query_expansion_prelude_variants"],
+                    [["lex", "broader"]],
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_smart_query_expansion_prelude"],
+                    ["lex", "broader"],
                 )
                 self.assertTrue(
                     report["direct_variability_latest_run_default_pair_seen_before_latest_run"]
@@ -418,6 +428,14 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_smart_query_order=epsilon.md,beta.md",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_smart_query_expansion_prelude_variants=[["lex", "broader"]]',
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_latest_run_smart_query_expansion_prelude=["lex", "broader"]',
                 stdout_text,
             )
             self.assertIn(

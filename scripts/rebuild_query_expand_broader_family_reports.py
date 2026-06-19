@@ -156,6 +156,31 @@ def load_direct_variability_metadata(prior_family_report_json: pathlib.Path) -> 
     }
 
 
+DIRECT_VARIABILITY_STDOUT_EXCLUDED_KEYS = {
+    "direct_variability_latest_run_report_source_kind",
+    "direct_variability_latest_run_source_summary_input",
+    "direct_variability_summary",
+}
+
+
+def format_direct_variability_stdout_value(value: Any) -> str:
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def print_extra_direct_variability_fields(metadata: dict[str, Any]) -> None:
+    for key in sorted(metadata):
+        if not key.startswith("direct_variability_"):
+            continue
+        if key in DIRECT_VARIABILITY_STDOUT_EXCLUDED_KEYS:
+            continue
+        value = metadata.get(key)
+        if value is None:
+            continue
+        print(f"{key}={format_direct_variability_stdout_value(value)}")
+
+
 def annotate_rebuilt_reports(
     report_paths: Sequence[pathlib.Path],
     metadata: dict[str, Any],
@@ -177,41 +202,49 @@ def annotate_rebuilt_reports(
 
 
 def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
+    emitted_keys: set[str] = set()
     if metadata.get("direct_variability_inputs_source") is not None:
         print(
             "direct_variability_inputs_source="
             f"{metadata['direct_variability_inputs_source']}"
         )
+        emitted_keys.add("direct_variability_inputs_source")
     if metadata.get("direct_variability_summary_json") is not None:
         print(
             "direct_variability_summary_json="
             f"{metadata['direct_variability_summary_json']}"
         )
+        emitted_keys.add("direct_variability_summary_json")
     if metadata.get("direct_variability_command") is not None:
         print(
             "direct_variability_command="
             f"{json.dumps(metadata['direct_variability_command'], ensure_ascii=False)}"
         )
+        emitted_keys.add("direct_variability_command")
     if metadata.get("direct_variability_report_source_kinds") is not None:
         print(
             "direct_variability_report_source_kinds="
             f"{','.join(metadata['direct_variability_report_source_kinds'])}"
         )
+        emitted_keys.add("direct_variability_report_source_kinds")
     if metadata.get("direct_variability_report_source_kind_counts") is not None:
         print(
             "direct_variability_report_source_kind_counts="
             f"{json.dumps(metadata['direct_variability_report_source_kind_counts'], ensure_ascii=False)}"
         )
+        emitted_keys.add("direct_variability_report_source_kind_counts")
     if metadata.get("direct_variability_saved_summary_input_count") is not None:
         print(
             "direct_variability_saved_summary_input_count="
             f"{metadata['direct_variability_saved_summary_input_count']}"
         )
+        emitted_keys.add("direct_variability_saved_summary_input_count")
     if metadata.get("direct_variability_saved_summary_inputs"):
         print(
             "direct_variability_saved_summary_inputs="
             f"{json.dumps(metadata['direct_variability_saved_summary_inputs'], ensure_ascii=False)}"
         )
+        emitted_keys.add("direct_variability_saved_summary_inputs")
     if metadata.get("direct_variability_latest_run_report_source_kind") is not None:
         latest_run_report_source = str(
             metadata["direct_variability_latest_run_report_source_kind"]
@@ -227,36 +260,48 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_report_source="
             f"{latest_run_report_source}"
         )
+        emitted_keys.update(
+            {
+                "direct_variability_latest_run_report_source_kind",
+                "direct_variability_latest_run_source_summary_input",
+            }
+        )
     if metadata.get("direct_variability_status") is not None:
         print(
             "direct_variability_status="
             f"{metadata['direct_variability_status']}"
         )
+        emitted_keys.add("direct_variability_status")
     if metadata.get("direct_variability_run_count") is not None:
         print(
             "direct_variability_run_count="
             f"{metadata['direct_variability_run_count']}"
         )
+        emitted_keys.add("direct_variability_run_count")
     if metadata.get("direct_variability_qmd_default_order_relation") is not None:
         print(
             "direct_variability_qmd_default_order_relation="
             f"{metadata['direct_variability_qmd_default_order_relation']}"
         )
+        emitted_keys.add("direct_variability_qmd_default_order_relation")
     if metadata.get("direct_variability_smart_query_default_order_relation") is not None:
         print(
             "direct_variability_smart_query_default_order_relation="
             f"{metadata['direct_variability_smart_query_default_order_relation']}"
         )
+        emitted_keys.add("direct_variability_smart_query_default_order_relation")
     if metadata.get("direct_variability_exact_match_count") is not None:
         print(
             "direct_variability_exact_match_count="
             f"{metadata['direct_variability_exact_match_count']}"
         )
+        emitted_keys.add("direct_variability_exact_match_count")
     if metadata.get("direct_variability_mismatch_count") is not None:
         print(
             "direct_variability_mismatch_count="
             f"{metadata['direct_variability_mismatch_count']}"
         )
+        emitted_keys.add("direct_variability_mismatch_count")
     if metadata.get("direct_variability_qmd_default_order_variants") is not None:
         print(
             "direct_variability_qmd_default_order_variants="
@@ -311,6 +356,11 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
         print(
             "direct_variability_qmd_expansion_prelude_variants="
             f"{json.dumps(metadata['direct_variability_qmd_expansion_prelude_variants'], ensure_ascii=False)}"
+        )
+    if metadata.get("direct_variability_smart_query_expansion_prelude_variants") is not None:
+        print(
+            "direct_variability_smart_query_expansion_prelude_variants="
+            f"{json.dumps(metadata['direct_variability_smart_query_expansion_prelude_variants'], ensure_ascii=False)}"
         )
     if metadata.get("direct_variability_qmd_default_document_pool") is not None:
         print(
@@ -437,6 +487,11 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_qmd_expansion_prelude="
             f"{json.dumps(metadata['direct_variability_latest_run_qmd_expansion_prelude'], ensure_ascii=False)}"
         )
+    if metadata.get("direct_variability_latest_run_smart_query_expansion_prelude") is not None:
+        print(
+            "direct_variability_latest_run_smart_query_expansion_prelude="
+            f"{json.dumps(metadata['direct_variability_latest_run_smart_query_expansion_prelude'], ensure_ascii=False)}"
+        )
     if metadata.get("direct_variability_latest_run_qmd_default_variant_seen_before_latest_run") is not None:
         print(
             "direct_variability_latest_run_qmd_default_variant_seen_before_latest_run="
@@ -557,11 +612,18 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_recommended_next_step="
             f"{metadata['direct_variability_recommended_next_step']}"
         )
+        emitted_keys.add("direct_variability_recommended_next_step")
     if metadata.get("direct_variability_summary_text") is not None:
         print(
             "direct_variability_summary_text="
             f"{metadata['direct_variability_summary_text']}"
         )
+        emitted_keys.add("direct_variability_summary_text")
+
+    extra_metadata = {
+        key: value for key, value in metadata.items() if key not in emitted_keys
+    }
+    print_extra_direct_variability_fields(extra_metadata)
 
 
 def main() -> int:

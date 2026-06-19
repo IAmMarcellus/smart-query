@@ -39,6 +39,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         qmd_after_reset_order: list[str] | None = None,
         smart_query_after_reset_order: list[str] | None = None,
         qmd_prelude: list[str] | None = None,
+        smart_query_prelude: list[str] | None = None,
     ) -> pathlib.Path:
         bundle_dir = root / bundle_label
         bundle_dir.mkdir(parents=True, exist_ok=True)
@@ -70,6 +71,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 )
             ],
             "qmd_expansion_prelude": qmd_prelude or ["expand: retrieval"],
+            "smart_query_expansion_prelude": smart_query_prelude or [],
         }
         summary_path = bundle_dir / "summary.json"
         summary_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -89,6 +91,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["zeta.md", "epsilon.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval in data"],
+                "smart_query_expansion_prelude": ["lex: definition of retrieval in data"],
                 "default_exact_match": False,
             },
             {
@@ -103,6 +106,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                "smart_query_expansion_prelude": ["lex: definition of retrieval"],
                 "default_exact_match": True,
             },
         ]
@@ -130,6 +134,13 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             [
                 ["expand: retrieval", "lex: definition of retrieval in data"],
                 ["expand: retrieval", "lex: definition of retrieval"],
+            ],
+        )
+        self.assertEqual(
+            summary["smart_query_expansion_prelude_variants"],
+            [
+                ["lex: definition of retrieval in data"],
+                ["lex: definition of retrieval"],
             ],
         )
         self.assertEqual(
@@ -198,6 +209,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                "smart_query_expansion_prelude": ["lex: definition of retrieval"],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,
@@ -229,6 +241,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         self.assertEqual(summary["latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
         self.assertEqual(summary["latest_run_qmd_replay_order"], ["epsilon.md", "beta.md"])
         self.assertEqual(summary["latest_run_smart_query_replay_order"], ["zeta.md", "beta.md"])
+        self.assertEqual(
+            summary["latest_run_smart_query_expansion_prelude"],
+            ["lex: definition of retrieval"],
+        )
         self.assertTrue(summary["latest_run_qmd_replay_matches_qmd_default"])
         self.assertTrue(summary["latest_run_qmd_replay_match_increases_qmd_default_count"])
         self.assertTrue(summary["latest_run_qmd_after_llm_cache_reset_matches_qmd_default"])
@@ -298,6 +314,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                         "expand: retrieval",
                         "lex: definition of retrieval in data",
                     ],
+                    "smart_query_expansion_prelude": ["lex: definition of retrieval in data"],
                     "default_exact_match": False,
                 },
                 {
@@ -312,6 +329,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                     "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                     "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                     "qmd_expansion_prelude": ["expand: retrieval", "lex: definition of retrieval"],
+                    "smart_query_expansion_prelude": ["lex: definition of retrieval"],
                     "default_exact_match": True,
                 },
             ]
@@ -324,7 +342,15 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             rendered,
         )
         self.assertIn(
+            'smart-query expansion prelude variants: [["lex: definition of retrieval in data"], ["lex: definition of retrieval"]]',
+            rendered,
+        )
+        self.assertIn(
             'latest run qmd expansion prelude: ["expand: retrieval", "lex: definition of retrieval"]',
+            rendered,
+        )
+        self.assertIn(
+            'latest run smart-query expansion prelude: ["lex: definition of retrieval"]',
             rendered,
         )
         self.assertIn('latest run qmd after-reset order: epsilon.md,beta.md', rendered)
@@ -1020,6 +1046,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_expansion_prelude": [],
                 "default_exact_match": True,
             },
             {
@@ -1034,6 +1061,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "alpha.md", "zeta.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_expansion_prelude": [],
                 "default_exact_match": False,
             },
         ]
@@ -1063,6 +1091,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
                 "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_expansion_prelude": [],
                 "qmd_default_variant_seen_before_latest_run": False,
                 "smart_query_default_variant_seen_before_latest_run": True,
                 "default_pair_seen_before_latest_run": False,

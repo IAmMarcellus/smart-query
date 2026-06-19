@@ -11767,6 +11767,10 @@ class MainFlowTests(unittest.TestCase):
                             ["expand: retrieval", "lex: definition of retrieval in data"],
                             ["expand: retrieval"],
                         ],
+                        "smart_query_expansion_prelude_variants": [
+                            ["lex: definition of retrieval in data"],
+                            [],
+                        ],
                         "qmd_default_document_pool": ["epsilon.md", "alpha.md", "beta.md"],
                         "smart_query_default_document_pool": ["epsilon.md", "beta.md"],
                         "shared_default_document_pool": ["epsilon.md", "beta.md"],
@@ -11795,6 +11799,7 @@ class MainFlowTests(unittest.TestCase):
                             "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                             "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md"],
                             "qmd_expansion_prelude": ["expand: retrieval"],
+                            "smart_query_expansion_prelude": [],
                             "qmd_default_variant_seen_before_latest_run": False,
                             "smart_query_default_variant_seen_before_latest_run": True,
                             "default_pair_seen_before_latest_run": False,
@@ -11840,6 +11845,7 @@ class MainFlowTests(unittest.TestCase):
                         "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": True,
                         "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": True,
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
+                        "future_guardrail_note": "saved-summary-first direct variability rerereads still own this slice",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2; latest_run_discussion_value=widens_qmd_branch_family; latest_run_smart_query_replay_match_increase=False; runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
                         "reports": [
                             {"bundle_label": "run-a"},
@@ -11938,6 +11944,13 @@ class MainFlowTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(
+                summary["direct_variability_smart_query_expansion_prelude_variants"],
+                [
+                    ["lex: definition of retrieval in data"],
+                    [],
+                ],
+            )
+            self.assertEqual(
                 summary["direct_variability_qmd_default_document_pool"],
                 ["epsilon.md", "alpha.md", "beta.md"],
             )
@@ -11948,6 +11961,10 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["direct_variability_shared_default_document_pool"],
                 ["epsilon.md", "beta.md"],
+            )
+            self.assertEqual(
+                summary["direct_variability_future_guardrail_note"],
+                "saved-summary-first direct variability rerereads still own this slice",
             )
             self.assertEqual(summary["direct_variability_qmd_replay_matches_qmd_default_count"], 1)
             self.assertEqual(
@@ -12058,6 +12075,10 @@ class MainFlowTests(unittest.TestCase):
                 summary["direct_variability_latest_run_qmd_expansion_prelude"],
                 ["expand: retrieval"],
             )
+            self.assertEqual(
+                summary["direct_variability_latest_run_smart_query_expansion_prelude"],
+                [],
+            )
             self.assertFalse(
                 summary["direct_variability_latest_run_qmd_default_variant_seen_before_latest_run"]
             )
@@ -12164,10 +12185,22 @@ class MainFlowTests(unittest.TestCase):
                     report["direct_variability_shared_default_document_pool"],
                     ["epsilon.md", "beta.md"],
                 )
+                self.assertEqual(
+                    report["direct_variability_future_guardrail_note"],
+                    "saved-summary-first direct variability rerereads still own this slice",
+                )
                 self.assertEqual(report["direct_variability_latest_run_bundle_label"], "run-b")
                 self.assertTrue(report["direct_variability_latest_run_default_exact_match"])
                 self.assertEqual(report["direct_variability_latest_run_qmd_order"], ["epsilon.md", "beta.md"])
                 self.assertEqual(report["direct_variability_latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
+                self.assertEqual(
+                    report["direct_variability_smart_query_expansion_prelude_variants"],
+                    [["lex: definition of retrieval in data"], []],
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_smart_query_expansion_prelude"],
+                    [],
+                )
                 self.assertFalse(
                     report["direct_variability_latest_run_qmd_replay_variant_seen_before_latest_run"]
                 )
@@ -12259,6 +12292,10 @@ class MainFlowTests(unittest.TestCase):
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                'direct_variability_smart_query_expansion_prelude_variants=[["lex: definition of retrieval in data"], []]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_qmd_default_document_pool=epsilon.md,alpha.md,beta.md",
                 stdout_buffer.getvalue(),
             )
@@ -12328,6 +12365,10 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_smart_query_order=epsilon.md,beta.md",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_latest_run_smart_query_expansion_prelude=[]',
                 stdout_buffer.getvalue(),
             )
             self.assertIn(

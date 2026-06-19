@@ -646,6 +646,7 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         latest.get("smart_query_after_llm_cache_reset_order") or []
     )
     latest_qmd_expansion_prelude = list(latest.get("qmd_expansion_prelude") or [])
+    latest_smart_query_expansion_prelude = list(latest.get("smart_query_expansion_prelude") or [])
     latest_pair = (tuple(latest_qmd_order), tuple(latest_smart_query_order))
 
     if len(reports) == 1:
@@ -675,6 +676,7 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
             "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
             "smart_query_after_llm_cache_reset_order": latest_smart_query_after_llm_cache_reset_order,
             "qmd_expansion_prelude": latest_qmd_expansion_prelude,
+            "smart_query_expansion_prelude": latest_smart_query_expansion_prelude,
             "qmd_default_variant_seen_before_latest_run": False,
             "smart_query_default_variant_seen_before_latest_run": False,
             "default_pair_seen_before_latest_run": False,
@@ -786,6 +788,7 @@ def summarize_latest_run_effect(reports: list[dict[str, Any]]) -> dict[str, Any]
         "qmd_after_llm_cache_reset_order": latest_qmd_after_llm_cache_reset_order,
         "smart_query_after_llm_cache_reset_order": latest_smart_query_after_llm_cache_reset_order,
         "qmd_expansion_prelude": latest_qmd_expansion_prelude,
+        "smart_query_expansion_prelude": latest_smart_query_expansion_prelude,
         "qmd_default_variant_seen_before_latest_run": qmd_seen_before,
         "smart_query_default_variant_seen_before_latest_run": smart_query_seen_before,
         "default_pair_seen_before_latest_run": pair_seen_before,
@@ -833,6 +836,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         reports, "smart_query_after_llm_cache_reset_order"
     )
     qmd_prelude_variants = unique_rows(reports, "qmd_expansion_prelude")
+    smart_query_prelude_variants = unique_rows(reports, "smart_query_expansion_prelude")
     exact_match_count = sum(1 for report in reports if report.get("default_exact_match"))
 
     status = classify_variability(reports)
@@ -933,6 +937,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
             "smart_query_after_llm_cache_reset_order"
         ),
         "latest_run_qmd_expansion_prelude": latest_run_effect.get("qmd_expansion_prelude"),
+        "latest_run_smart_query_expansion_prelude": latest_run_effect.get(
+            "smart_query_expansion_prelude"
+        ),
         "latest_run_qmd_default_variant_seen_before_latest_run": latest_run_effect.get(
             "qmd_default_variant_seen_before_latest_run"
         ),
@@ -1005,6 +1012,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "qmd_after_llm_cache_reset_order_variants": qmd_after_reset_variants,
         "smart_query_after_llm_cache_reset_order_variants": smart_query_after_reset_variants,
         "qmd_expansion_prelude_variants": qmd_prelude_variants,
+        "smart_query_expansion_prelude_variants": smart_query_prelude_variants,
         "qmd_replay_matches_qmd_default_count": qmd_replay_match_count,
         "qmd_after_llm_cache_reset_matches_qmd_default_count": qmd_after_reset_match_count,
         "smart_query_after_llm_cache_reset_matches_qmd_default_count": smart_query_after_reset_match_count,
@@ -1036,6 +1044,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
 
 def render_human_summary(summary: dict[str, Any]) -> str:
     qmd_expansion_prelude_variants = summary.get("qmd_expansion_prelude_variants") or []
+    smart_query_expansion_prelude_variants = summary.get("smart_query_expansion_prelude_variants") or []
     lines = [
         f"status: {summary['status']}",
         f"labels: {', '.join(summary.get('label_set') or []) or '<none>'}",
@@ -1115,6 +1124,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             "qmd expansion prelude variants: "
             f"{json.dumps(qmd_expansion_prelude_variants, ensure_ascii=False)}"
         ),
+        (
+            "smart-query expansion prelude variants: "
+            f"{json.dumps(smart_query_expansion_prelude_variants, ensure_ascii=False)}"
+        ),
     ]
     saved_summary_inputs = summary.get("saved_summary_inputs") or []
     if saved_summary_inputs:
@@ -1169,6 +1182,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     lines.append(
         "latest run qmd expansion prelude: "
         f"{json.dumps(summary.get('latest_run_qmd_expansion_prelude') or [], ensure_ascii=False)}"
+    )
+    lines.append(
+        "latest run smart-query expansion prelude: "
+        f"{json.dumps(summary.get('latest_run_smart_query_expansion_prelude') or [], ensure_ascii=False)}"
     )
     lines.append(
         "latest run default variants seen before: "
