@@ -1072,8 +1072,6 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             embedded_newer = MODULE.summarize_report(run_newer)
             embedded_older = MODULE.summarize_report(run_older)
-            embedded_newer.pop("summary_json", None)
-            embedded_older.pop("summary_json", None)
             saved_summary_path = root / "saved-direct-variability-summary.json"
             saved_summary_path.write_text(
                 json.dumps(
@@ -1120,12 +1118,22 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 f"saved summary input paths: [\"{saved_summary_path}\"]",
                 rendered,
             )
+            self.assertIn("unique bundle labels: 2", rendered)
+            self.assertIn(
+                'bundle label counts: [{"bundle_label": "1781763136585479729-1257362", "count": 1}, {"bundle_label": "1781763447022688990-1261739", "count": 1}]',
+                rendered,
+            )
+            self.assertNotIn("repeated bundle labels:", rendered)
             self.assertIn(
                 "latest run bundle: 1781763447022688990-1261739 / match=True",
                 rendered,
             )
             self.assertIn(
-                f"latest run report source: saved_direct_variability_summary_report via {saved_summary_path}",
+                f"latest run report source: saved_direct_variability_summary_report via {saved_summary_path} summary-json={run_newer.resolve(strict=False)}",
+                rendered,
+            )
+            self.assertIn(
+                f"- 1781763447022688990-1261739: source=saved_direct_variability_summary_report via {saved_summary_path} summary-json={run_newer.resolve(strict=False)} match=True qmd=epsilon.md,beta.md,zeta.md smart-query=epsilon.md,beta.md,zeta.md qmd-prelude=[\"expand: retrieval\", \"lex: definition of retrieval\"] smart-query-prelude=[]",
                 rendered,
             )
             self.assertIn(
@@ -1232,6 +1240,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(
                 rendered["latest_run_source_summary_inputs"],
                 [str(saved_summary_path)],
+            )
+            self.assertEqual(
+                rendered["latest_run_summary_json"],
+                str(run_a.resolve(strict=False)),
             )
             self.assertEqual(
                 [report["bundle_label"] for report in rendered["reports"]],
@@ -1540,11 +1552,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             rendered = stdout.getvalue()
             self.assertIn(
-                f'latest run report source: bundle_summary_json saved-summary-inputs=["{saved_summary_path}"]',
+                f'latest run report source: bundle_summary_json summary-json={run_a.resolve(strict=False)} saved-summary-inputs=["{saved_summary_path}"]',
                 rendered,
             )
             self.assertIn(
-                f'- run-a: source=bundle_summary_json saved-summary-inputs=["{saved_summary_path}"] '
+                f'- run-a: source=bundle_summary_json summary-json={run_a.resolve(strict=False)} saved-summary-inputs=["{saved_summary_path}"] '
                 'match=True qmd=epsilon.md,beta.md,zeta.md '
                 'smart-query=epsilon.md,beta.md,zeta.md '
                 'qmd-prelude=["expand: retrieval", "lex: definition of retrieval"] '
@@ -1619,7 +1631,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered,
             )
             self.assertIn(
-                '- 1781799207840513192-1717003: source=bundle_summary_json match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md qmd-prelude=["expand: retrieval", "lex: definition of retrieval"] smart-query-prelude=[]',
+                f'- 1781799207840513192-1717003: source=bundle_summary_json summary-json={run_a.resolve(strict=False)} match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md qmd-prelude=["expand: retrieval", "lex: definition of retrieval"] smart-query-prelude=[]',
                 rendered,
             )
 
@@ -1680,7 +1692,7 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered,
             )
             self.assertIn(
-                '- 1781799207840513192-1717003: source=bundle_summary_json match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md qmd-prelude=["expand: retrieval", "lex: definition of retrieval"] smart-query-prelude=[]',
+                f'- 1781799207840513192-1717003: source=bundle_summary_json summary-json={run_a.resolve(strict=False)} match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md qmd-prelude=["expand: retrieval", "lex: definition of retrieval"] smart-query-prelude=[]',
                 rendered,
             )
 

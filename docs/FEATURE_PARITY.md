@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 14:05 UTC
+
+- Fresh 2026-06-19 14:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one focused question only: does the saved 10-run reread still make it explicit that the current instability diagnosis comes from ten distinct checked local-qmd-backed bundles rather than same-bundle evidence reuse?
+- [x] Focused verification stayed explicit and parity-backed: extended `tests/test_summarize_query_expand_direct_variability.py`, reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, and reran a focused 2-test `python3 -m unittest` shard covering the saved-summary human witness path plus the candidate-limit lex/vec replay backfill path.
+- [x] The fresh local-qmd comparison stayed concrete: rerendered `/tmp/sq-20260619T0214Z-direct-candidate-limit-variability-summary.json` into `/tmp/sq-20260619T1405Z-direct-candidate-limit-distinct-bundle-rerender.json` plus `/tmp/sq-20260619T1405Z-direct-candidate-limit-distinct-bundle-rerender.txt`, then matched the reread’s latest-run default/replay/after-reset and prelude witnesses back to local bundle `target/probe-artifacts/query-expand-side-by-side/1781835408691471934-2184237/summary.json`.
+- [x] The saved candidate-limit reread now has an explicit checked distinct-bundle claim on the human surface too: `unique bundle labels: 10`, ten `bundle label counts` entries with count `1`, and no `repeated bundle labels:` line while latest run bundle `1781835408691471934-2184237 / match=True` and `runtime retarget posture: qmd_default_instability_keep_runtime_fixed` remain unchanged.
+- [~] Candidate-limit direct parity is still not safe to call stable. This run tightened evidence fidelity around the saved 10-run sample; it did not produce one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 12:05 UTC
 
 - Fresh 2026-06-19 12:05 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle human-reread seam and asked one focused question only: does the non-JSON reread now actually surface `bundle_label_counts`, or were same-bundle reuse counts still effectively JSON-only?

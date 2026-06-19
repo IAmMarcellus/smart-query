@@ -522,6 +522,34 @@ def summarize_bundle_labels(reports: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def format_report_source_segment(
+    *,
+    report_source_kind: object,
+    source_summary_input: object = None,
+    source_summary_inputs: list[str] | None = None,
+    summary_json: object = None,
+) -> str:
+    source_segment = normalize_report_source_kind(report_source_kind)
+    source_summary_input_text = str(source_summary_input or "").strip()
+    summary_json_text = str(summary_json or "").strip()
+    normalized_source_summary_inputs = [
+        str(item or "").strip() for item in (source_summary_inputs or []) if str(item or "").strip()
+    ]
+
+    if source_summary_input_text:
+        source_segment = f"{source_segment} via {source_summary_input_text}"
+    if summary_json_text:
+        source_segment = f"{source_segment} summary-json={summary_json_text}"
+    if normalized_source_summary_inputs and normalized_source_summary_inputs != [
+        source_summary_input_text
+    ]:
+        source_segment = (
+            f"{source_segment} saved-summary-inputs="
+            f"{json.dumps(normalized_source_summary_inputs, ensure_ascii=False)}"
+        )
+    return source_segment
+
+
 def summarize_variant_frequencies(reports: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
     buckets: dict[tuple[str, ...], dict[str, Any]] = {}
     for report in reports:
@@ -1032,6 +1060,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
             str(latest_report.get("source_summary_input") or "").strip() or None
         ),
         "latest_run_source_summary_inputs": collect_report_source_summary_inputs(latest_report),
+        "latest_run_summary_json": (
+            str(latest_report.get("summary_json") or "").strip() or None
+        ),
         "latest_run_default_exact_match": latest_run_effect.get("default_exact_match"),
         "latest_run_qmd_order": latest_run_effect.get("qmd_order"),
         "latest_run_smart_query_order": latest_run_effect.get("smart_query_order"),
@@ -1307,20 +1338,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         " / match="
         f"{summary.get('latest_run_default_exact_match', 'unavailable')}"
     )
-    latest_run_source = str(summary.get("latest_run_report_source_kind") or "unavailable")
-    latest_run_source_summary_input = summary.get("latest_run_source_summary_input")
-    latest_run_source_summary_inputs = summary.get("latest_run_source_summary_inputs") or []
-    if latest_run_source_summary_input:
-        latest_run_source = (
-            f"{latest_run_source} via {latest_run_source_summary_input}"
-        )
-    if latest_run_source_summary_inputs and latest_run_source_summary_inputs != [
-        latest_run_source_summary_input
-    ]:
-        latest_run_source = (
-            f"{latest_run_source} saved-summary-inputs="
-            f"{json.dumps(latest_run_source_summary_inputs, ensure_ascii=False)}"
-        )
+    latest_run_source = format_report_source_segment(
+        report_source_kind=summary.get("latest_run_report_source_kind") or "unavailable",
+        source_summary_input=summary.get("latest_run_source_summary_input"),
+        source_summary_inputs=summary.get("latest_run_source_summary_inputs") or [],
+        summary_json=summary.get("latest_run_summary_json"),
+    )
     lines.append(f"latest run report source: {latest_run_source}")
     lines.append(
         "latest run qmd default order: "
@@ -1441,21 +1464,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{','.join(outside_pool) or '<none>'}"
         )
     for report in summary.get("reports") or []:
-        report_source = normalize_report_source_kind(report.get("report_source_kind"))
-        report_source_summary_input = str(report.get("source_summary_input") or "").strip()
-        report_source_summary_inputs = collect_report_source_summary_inputs(report)
-        report_source_segment = report_source
-        if report_source_summary_input:
-            report_source_segment = (
-                f"{report_source_segment} via {report_source_summary_input}"
-            )
-        if report_source_summary_inputs and report_source_summary_inputs != [
-            report_source_summary_input
-        ]:
-            report_source_segment = (
-                f"{report_source_segment} saved-summary-inputs="
-                f"{json.dumps(report_source_summary_inputs, ensure_ascii=False)}"
-            )
+        report_source_segment = format_report_source_segment(
+            report_source_kind=report.get("report_source_kind"),
+            source_summary_input=report.get("source_summary_input"),
+            source_summary_inputs=collect_report_source_summary_inputs(report),
+            summary_json=report.get("summary_json"),
+        )
         lines.append(
             "- "
             f"{report.get('bundle_label')}: source={report_source_segment} "
