@@ -70,6 +70,14 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         "direct_variability_saved_summary_input_count": 1,
                         "direct_variability_latest_run_report_source_kind": "saved_summary_json",
                         "direct_variability_latest_run_source_summary_input": "/tmp/direct-summary.json",
+                        "direct_variability_runtime_retarget_posture": "qmd_default_instability_keep_runtime_fixed",
+                        "direct_variability_runtime_retarget_justified": False,
+                        "direct_variability_safe_to_call_slice_stable": False,
+                        "direct_variability_stable_pool_diagnosis": "qmd_variants_escape_stable_smart_query_default_pool",
+                        "direct_variability_report_ordering_strategy": "bundle_label_sequence_ascending",
+                        "direct_variability_latest_run_bundle_label": "1781777424671231421-1438148",
+                        "direct_variability_latest_run_default_exact_match": False,
+                        "direct_variability_latest_run_discussion_value": "widens_qmd_branch_family",
                     }
                 )
                 + "\n",
@@ -145,6 +153,29 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                     report["direct_variability_status"],
                     "qmd_default_instability_keep_runtime_fixed",
                 )
+                self.assertEqual(
+                    report["direct_variability_runtime_retarget_posture"],
+                    "qmd_default_instability_keep_runtime_fixed",
+                )
+                self.assertFalse(report["direct_variability_runtime_retarget_justified"])
+                self.assertFalse(report["direct_variability_safe_to_call_slice_stable"])
+                self.assertEqual(
+                    report["direct_variability_stable_pool_diagnosis"],
+                    "qmd_variants_escape_stable_smart_query_default_pool",
+                )
+                self.assertEqual(
+                    report["direct_variability_report_ordering_strategy"],
+                    "bundle_label_sequence_ascending",
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_bundle_label"],
+                    "1781777424671231421-1438148",
+                )
+                self.assertFalse(report["direct_variability_latest_run_default_exact_match"])
+                self.assertEqual(
+                    report["direct_variability_latest_run_discussion_value"],
+                    "widens_qmd_branch_family",
+                )
 
             stdout_text = stdout.getvalue()
             self.assertIn(
@@ -177,6 +208,42 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
             )
             self.assertIn(
                 "direct_variability_latest_run_report_source=saved_summary_json via /tmp/direct-summary.json",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_status=qmd_default_instability_keep_runtime_fixed",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_runtime_retarget_justified=False",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_safe_to_call_slice_stable=False",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_stable_pool_diagnosis=qmd_variants_escape_stable_smart_query_default_pool",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_report_ordering_strategy=bundle_label_sequence_ascending",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_bundle_label=1781777424671231421-1438148",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_default_exact_match=False",
+                stdout_text,
+            )
+            self.assertIn(
+                "direct_variability_latest_run_discussion_value=widens_qmd_branch_family",
                 stdout_text,
             )
 

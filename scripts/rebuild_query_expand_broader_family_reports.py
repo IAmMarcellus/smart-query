@@ -227,6 +227,51 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             "direct_variability_latest_run_report_source="
             f"{latest_run_report_source}"
         )
+    if metadata.get("direct_variability_status") is not None:
+        print(
+            "direct_variability_status="
+            f"{metadata['direct_variability_status']}"
+        )
+    if metadata.get("direct_variability_runtime_retarget_posture") is not None:
+        print(
+            "direct_variability_runtime_retarget_posture="
+            f"{metadata['direct_variability_runtime_retarget_posture']}"
+        )
+    if metadata.get("direct_variability_runtime_retarget_justified") is not None:
+        print(
+            "direct_variability_runtime_retarget_justified="
+            f"{metadata['direct_variability_runtime_retarget_justified']}"
+        )
+    if metadata.get("direct_variability_safe_to_call_slice_stable") is not None:
+        print(
+            "direct_variability_safe_to_call_slice_stable="
+            f"{metadata['direct_variability_safe_to_call_slice_stable']}"
+        )
+    if metadata.get("direct_variability_stable_pool_diagnosis") is not None:
+        print(
+            "direct_variability_stable_pool_diagnosis="
+            f"{metadata['direct_variability_stable_pool_diagnosis']}"
+        )
+    if metadata.get("direct_variability_report_ordering_strategy") is not None:
+        print(
+            "direct_variability_report_ordering_strategy="
+            f"{metadata['direct_variability_report_ordering_strategy']}"
+        )
+    if metadata.get("direct_variability_latest_run_bundle_label") is not None:
+        print(
+            "direct_variability_latest_run_bundle_label="
+            f"{metadata['direct_variability_latest_run_bundle_label']}"
+        )
+    if metadata.get("direct_variability_latest_run_default_exact_match") is not None:
+        print(
+            "direct_variability_latest_run_default_exact_match="
+            f"{metadata['direct_variability_latest_run_default_exact_match']}"
+        )
+    if metadata.get("direct_variability_latest_run_discussion_value") is not None:
+        print(
+            "direct_variability_latest_run_discussion_value="
+            f"{metadata['direct_variability_latest_run_discussion_value']}"
+        )
 
 
 def main() -> int:

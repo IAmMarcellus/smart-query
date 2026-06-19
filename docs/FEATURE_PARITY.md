@@ -12,7 +12,12 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
-## Evidence gathered on 2026-06-18 20:15 UTC
+## Evidence gathered on 2026-06-18 23:53 UTC
+
+- Fresh 2026-06-18 23:53 UTC builder/testing follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and tightened the standalone rebuild stdout handoff instead of spending another live rerun.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/rebuild_query_expand_broader_family_reports.py tests/test_rebuild_query_expand_broader_family_reports.py`, `python3 -m unittest tests.test_rebuild_query_expand_broader_family_reports`, and `python3 -m pytest -q tests/test_rebuild_query_expand_broader_family_reports.py` after extending the rebuild path/tests.
+- [x] Standalone rebuild stdout now keeps the carried keep-runtime-fixed diagnosis explicit too: rebuilt report JSON was already preserving the direct-variability runtime/latest-run fields, and now stdout also mirrors `direct_variability_status`, `direct_variability_runtime_retarget_posture`, `direct_variability_runtime_retarget_justified`, `direct_variability_safe_to_call_slice_stable`, `direct_variability_stable_pool_diagnosis`, `direct_variability_report_ordering_strategy`, `direct_variability_latest_run_bundle_label`, `direct_variability_latest_run_default_exact_match`, and `direct_variability_latest_run_discussion_value` beside the existing saved-summary provenance and exact summarizer command witnesses.
+- [~] Parity posture therefore still does not justify runtime work: keep the trio ignored, use the saved 9-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen live reruns or candidate-limit/no-rerank runtime work unless those now rebuild-/refresh-stdout-carried witnesses begin repeating one stable smart-query-side defect.
 
 ## Evidence gathered on 2026-06-18 21:15 UTC
 

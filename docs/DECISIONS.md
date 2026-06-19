@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-18 — Keep standalone rebuild stdout explicit about the direct keep-runtime-fixed diagnosis
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When a broader-family report is rebuilt from prior checked summaries, preserve the carried direct-variability runtime posture / justification / stable-pool diagnosis / ordering / newest-run witnesses in human stdout too instead of leaving them recoverable only from rebuilt JSON.
+- Use that explicit standalone rebuild output to keep saved-summary-first rereads honest and reuse-friendly before reopening live reruns or runtime work.
+
 ## 2026-06-18 — Keep saved-summary provenance explicit in direct variability rereads
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a checked candidate-limit or no-rerank rerun is reread through saved summaries, preserve report-source kind counts, saved-summary input paths, and latest-run source provenance in both summary-root JSON fields and the non-JSON human summary instead of leaving saved-summary-first rereads visually indistinguishable from raw bundle rereads.
