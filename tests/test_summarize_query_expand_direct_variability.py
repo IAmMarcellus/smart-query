@@ -608,6 +608,72 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertEqual(rendered["latest_run_smart_query_expansion_prelude"], [])
 
+    def test_main_backfills_missing_candidate_limit_lex_and_vec_replay_sequences_from_saved_summary_report_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand candidate-limit",
+                qmd_order=["epsilon.md", "beta.md"],
+                smart_query_order=["epsilon.md", "beta.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md"],
+                smart_query_replay_lex_only_order=["beta.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["epsilon.md", "delta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+                smart_query_prelude=["lex: definition of retrieval"],
+            )
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {
+                                "summary_json": str(run_a),
+                                "bundle_label": "run-a",
+                                "label": "broader standalone expand candidate-limit",
+                                "qmd_order": ["epsilon.md", "beta.md"],
+                                "smart_query_order": ["epsilon.md", "beta.md"],
+                                "smart_query_replay_order": ["beta.md", "epsilon.md"],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(
+                rendered["smart_query_replay_lex_only_order_variants"],
+                [["beta.md", "zeta.md"]],
+            )
+            self.assertEqual(
+                rendered["smart_query_replay_vec_only_order_variants"],
+                [["epsilon.md", "delta.md"]],
+            )
+            self.assertEqual(
+                rendered["latest_run_smart_query_replay_lex_only_order"],
+                ["beta.md", "zeta.md"],
+            )
+            self.assertEqual(
+                rendered["latest_run_smart_query_replay_vec_only_order"],
+                ["epsilon.md", "delta.md"],
+            )
+
     def test_main_backfills_null_optional_sequences_from_saved_summary_report_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)

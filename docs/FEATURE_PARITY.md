@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 08:05 UTC
+
+- Fresh 2026-06-19 08:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one focused question only: does the older real wrapper shape that omitted smart-query’s lex-only / vec-only replay witnesses still preserve candidate-limit parity evidence when reread today?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py` plus a focused 4-test `python3 -m unittest` shard after adding `test_main_backfills_missing_candidate_limit_lex_and_vec_replay_sequences_from_saved_summary_report_paths`.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: rerendered `/tmp/sq-20260617T0632Z-direct-candidate-limit-variability-summary.json` into `/tmp/sq-20260619T0805Z-direct-candidate-limit-variability-summary-rerendered-from-older-saved-summary.json` and confirmed that both reports’ recovered `smart_query_replay_lex_only_order` / `smart_query_replay_vec_only_order` exactly match local bundle summaries `1781676870940250505-65040` and `1781677479599339546-73938`, with `smart_query_replay_lex_only_order_variants=[[], ["beta.md", "zeta.md"]]` and `smart_query_replay_vec_only_order_variants=[["beta.md", "epsilon.md"], ["zeta.md", "delta.md"]]`.
+- [~] Candidate-limit direct parity is still not safe to call stable. This closes one more saved-summary evidence-protection gap, not a runtime gap: the rerender still reports `status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order`, `run_count=2`, `report_source_kinds=['saved_direct_variability_summary_report']`, and latest bundle `1781677479599339546-73938`, so keep the trio ignored, keep runtime fixed, and keep preferring saved summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 07:30 UTC
 
 - Fresh 2026-06-19 07:30 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus tooling seam and asked one focused question only: can partially populated saved direct summaries still preserve parity evidence when older wrapper JSON carries `null` optional witnesses or only one embedded primary order?
