@@ -66,10 +66,27 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                         ],
                         "direct_variability_report_source_kinds": ["saved_summary_json"],
                         "direct_variability_report_source_kind_counts": {"saved_summary_json": 1},
-                        "direct_variability_saved_summary_inputs": ["/tmp/direct-summary.json"],
-                        "direct_variability_saved_summary_input_count": 1,
+                        "direct_variability_saved_summary_inputs": [
+                            "/tmp/direct-summary.json",
+                            "/tmp/direct-summary-older.json",
+                        ],
+                        "direct_variability_saved_summary_input_count": 2,
+                        "direct_variability_unique_bundle_label_count": 1,
+                        "direct_variability_bundle_label_counts": [
+                            {
+                                "bundle_label": "1781777424671231421-1438148",
+                                "count": 2,
+                            }
+                        ],
+                        "direct_variability_repeated_bundle_labels": [
+                            "1781777424671231421-1438148"
+                        ],
                         "direct_variability_latest_run_report_source_kind": "saved_summary_json",
                         "direct_variability_latest_run_source_summary_input": "/tmp/direct-summary.json",
+                        "direct_variability_latest_run_source_summary_inputs": [
+                            "/tmp/direct-summary.json",
+                            "/tmp/direct-summary-older.json",
+                        ],
                         "direct_variability_run_count": 9,
                         "direct_variability_qmd_default_order_relation": "changed",
                         "direct_variability_smart_query_default_order_relation": "stable",
@@ -208,9 +225,18 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     report["direct_variability_saved_summary_inputs"],
-                    ["/tmp/direct-summary.json"],
+                    ["/tmp/direct-summary.json", "/tmp/direct-summary-older.json"],
                 )
-                self.assertEqual(report["direct_variability_saved_summary_input_count"], 1)
+                self.assertEqual(report["direct_variability_saved_summary_input_count"], 2)
+                self.assertEqual(report["direct_variability_unique_bundle_label_count"], 1)
+                self.assertEqual(
+                    report["direct_variability_bundle_label_counts"],
+                    [{"bundle_label": "1781777424671231421-1438148", "count": 2}],
+                )
+                self.assertEqual(
+                    report["direct_variability_repeated_bundle_labels"],
+                    ["1781777424671231421-1438148"],
+                )
                 self.assertEqual(
                     report["direct_variability_latest_run_report_source_kind"],
                     "saved_summary_json",
@@ -218,6 +244,10 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 self.assertEqual(
                     report["direct_variability_latest_run_source_summary_input"],
                     "/tmp/direct-summary.json",
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_source_summary_inputs"],
+                    ["/tmp/direct-summary.json", "/tmp/direct-summary-older.json"],
                 )
                 self.assertEqual(
                     report["direct_variability_status"],
@@ -351,15 +381,27 @@ class RebuildQueryExpandBroaderFamilyReportsTests(unittest.TestCase):
                 stdout_text,
             )
             self.assertIn(
-                "direct_variability_saved_summary_input_count=1",
+                "direct_variability_saved_summary_input_count=2",
                 stdout_text,
             )
             self.assertIn(
-                'direct_variability_saved_summary_inputs=["/tmp/direct-summary.json"]',
+                'direct_variability_saved_summary_inputs=["/tmp/direct-summary.json", "/tmp/direct-summary-older.json"]',
                 stdout_text,
             )
             self.assertIn(
-                "direct_variability_latest_run_report_source=saved_summary_json via /tmp/direct-summary.json",
+                "direct_variability_unique_bundle_label_count=1",
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_bundle_label_counts=[{"bundle_label": "1781777424671231421-1438148", "count": 2}]',
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_repeated_bundle_labels=["1781777424671231421-1438148"]',
+                stdout_text,
+            )
+            self.assertIn(
+                'direct_variability_latest_run_report_source=saved_summary_json via /tmp/direct-summary.json saved-summary-inputs=["/tmp/direct-summary.json", "/tmp/direct-summary-older.json"]',
                 stdout_text,
             )
             self.assertIn(

@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-06-19 — Backfill stale latest-run direct-variability root metadata before broader-family carry
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When an older saved direct-variability payload reaches the broader-family refresh helper with stale blank or empty latest-run root fields even though `latest_run_effect` and the embedded latest-run reports still carry the authoritative witness, treat those root gaps as backfillable metadata rather than authoritative absence.
+- Carry repaired latest-run witness/provenance metadata all the way through refresh-helper summary/report/stdout output and the rebuild-helper provenance surface so saved-summary-first rereads stay reviewable before reopening runtime work.
+
+## 2026-06-19 — Backfill stale empty-array direct-variability metadata from embedded reports
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When an older saved direct-variability payload reaches the broader-family refresh helper with stale empty derived arrays/counts at summary root even though its embedded reports still carry enough evidence, treat those empties as backfillable metadata rather than authoritative absence.
+- Repopulate fields like `saved_summary_inputs`, report-source counts, and bundle-label counts from the embedded reports so saved-summary-first rereads stay provenance-explicit and reviewable across schema-evolved summaries before reopening runtime work.
+
 ## 2026-06-19 — Keep first saved-summary provenance explicit after multi-summary dedupe
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When multiple saved summaries contribute provenance to one deduped authoritative same-label raw-bundle report, keep `source_summary_input` / `latest_run_source_summary_input` populated with the first normalized saved-summary path instead of nulling the single-value field just because merged `source_summary_inputs` has length greater than one.

@@ -200,6 +200,44 @@ DIRECT_VARIABILITY_PAYLOAD_PASSTHROUGH_EXCLUDED_KEYS = {
     "qmd_vs_stable_smart_query_default_relation",
 }
 
+DIRECT_VARIABILITY_LATEST_RUN_EFFECT_FIELD_MAP = {
+    "latest_run_bundle_label": "bundle_label",
+    "latest_run_default_exact_match": "default_exact_match",
+    "latest_run_qmd_order": "qmd_order",
+    "latest_run_smart_query_order": "smart_query_order",
+    "latest_run_qmd_replay_order": "qmd_replay_order",
+    "latest_run_smart_query_replay_order": "smart_query_replay_order",
+    "latest_run_smart_query_replay_lex_only_order": "smart_query_replay_lex_only_order",
+    "latest_run_smart_query_replay_vec_only_order": "smart_query_replay_vec_only_order",
+    "latest_run_qmd_after_llm_cache_reset_order": "qmd_after_llm_cache_reset_order",
+    "latest_run_smart_query_after_llm_cache_reset_order": "smart_query_after_llm_cache_reset_order",
+    "latest_run_qmd_expansion_prelude": "qmd_expansion_prelude",
+    "latest_run_smart_query_expansion_prelude": "smart_query_expansion_prelude",
+    "latest_run_qmd_default_variant_seen_before_latest_run": "qmd_default_variant_seen_before_latest_run",
+    "latest_run_smart_query_default_variant_seen_before_latest_run": "smart_query_default_variant_seen_before_latest_run",
+    "latest_run_default_pair_seen_before_latest_run": "default_pair_seen_before_latest_run",
+    "latest_run_qmd_replay_matches_qmd_default": "qmd_replay_matches_qmd_default",
+    "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": "qmd_after_llm_cache_reset_matches_qmd_default",
+    "latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": "smart_query_after_llm_cache_reset_matches_qmd_default",
+    "latest_run_smart_query_replay_matches_qmd_default": "smart_query_replay_matches_qmd_default",
+    "latest_run_smart_query_replay_lex_only_matches_qmd_default": "smart_query_replay_lex_only_matches_qmd_default",
+    "latest_run_smart_query_replay_vec_only_matches_qmd_default": "smart_query_replay_vec_only_matches_qmd_default",
+    "latest_run_qmd_replay_variant_seen_before_latest_run": "qmd_replay_variant_seen_before_latest_run",
+    "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": "qmd_after_llm_cache_reset_variant_seen_before_latest_run",
+    "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": "smart_query_after_llm_cache_reset_variant_seen_before_latest_run",
+    "latest_run_smart_query_replay_variant_seen_before_latest_run": "smart_query_replay_variant_seen_before_latest_run",
+    "latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": "smart_query_replay_lex_only_variant_seen_before_latest_run",
+    "latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": "smart_query_replay_vec_only_variant_seen_before_latest_run",
+    "latest_run_qmd_replay_match_increases_qmd_default_count": "qmd_replay_match_increases_qmd_default_count",
+    "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": "qmd_after_llm_cache_reset_match_increases_qmd_default_count",
+    "latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count": "smart_query_after_llm_cache_reset_match_increases_qmd_default_count",
+    "latest_run_smart_query_replay_match_increases_qmd_default_count": "smart_query_replay_match_increases_qmd_default_count",
+    "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": "smart_query_replay_lex_only_match_increases_qmd_default_count",
+    "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": "smart_query_replay_vec_only_match_increases_qmd_default_count",
+    "latest_run_classification": "classification",
+    "latest_run_discussion_value": "discussion_value",
+}
+
 
 def copy_missing_direct_variability_fields(
     destination: dict[str, object],
@@ -221,6 +259,250 @@ def copy_missing_direct_variability_payload_fields(
         if key in DIRECT_VARIABILITY_PAYLOAD_PASSTHROUGH_EXCLUDED_KEYS or value is None:
             continue
         summary.setdefault(f"direct_variability_{key}", value)
+
+
+def collect_direct_variability_report_source_summary_inputs(
+    report: dict[str, object],
+) -> list[str]:
+    ordered_inputs: list[str] = []
+    seen_inputs: set[str] = set()
+
+    for raw_value in report.get("source_summary_inputs") or []:
+        normalized_value = str(raw_value).strip()
+        if not normalized_value or normalized_value in seen_inputs:
+            continue
+        ordered_inputs.append(normalized_value)
+        seen_inputs.add(normalized_value)
+
+    source_summary_input = str(report.get("source_summary_input") or "").strip()
+    if source_summary_input and source_summary_input not in seen_inputs:
+        ordered_inputs.append(source_summary_input)
+        seen_inputs.add(source_summary_input)
+
+    return ordered_inputs
+
+
+def normalize_nonempty_string_list(raw_values: object) -> list[str]:
+    if not isinstance(raw_values, list):
+        return []
+
+    normalized_values: list[str] = []
+    seen_values: set[str] = set()
+    for raw_value in raw_values:
+        normalized_value = str(raw_value).strip()
+        if not normalized_value or normalized_value in seen_values:
+            continue
+        normalized_values.append(normalized_value)
+        seen_values.add(normalized_value)
+    return normalized_values
+
+
+def has_meaningful_direct_variability_latest_run_value(raw_value: object) -> bool:
+    if raw_value is None:
+        return False
+    if isinstance(raw_value, str):
+        return bool(raw_value.strip())
+    if isinstance(raw_value, list):
+        for item in raw_value:
+            if isinstance(item, str):
+                if item.strip():
+                    return True
+            elif item is not None:
+                return True
+        return False
+    return True
+
+
+def backfill_direct_variability_latest_run_payload_field(
+    payload: dict[str, object],
+    field_name: str,
+    fallback_value: object,
+) -> None:
+    if has_meaningful_direct_variability_latest_run_value(payload.get(field_name)):
+        return
+    if not has_meaningful_direct_variability_latest_run_value(fallback_value):
+        return
+    if isinstance(fallback_value, list):
+        payload[field_name] = list(fallback_value)
+        return
+    payload[field_name] = fallback_value
+
+
+def backfill_direct_variability_payload_metadata(
+    payload: dict[str, object],
+) -> dict[str, object]:
+    reports = payload.get("reports")
+    if not isinstance(reports, list):
+        return payload
+
+    normalized_reports = [report for report in reports if isinstance(report, dict)]
+    if not normalized_reports:
+        return payload
+
+    report_source_kind_counts: dict[str, int] = {}
+    ordered_report_source_kinds: list[str] = []
+    saved_summary_inputs: list[str] = []
+    saved_summary_input_seen: set[str] = set()
+    bundle_label_counts: dict[str, int] = {}
+    ordered_bundle_labels: list[str] = []
+
+    for report in normalized_reports:
+        report_source_kind = str(report.get("report_source_kind") or "").strip()
+        if report_source_kind:
+            if report_source_kind not in report_source_kind_counts:
+                ordered_report_source_kinds.append(report_source_kind)
+            report_source_kind_counts[report_source_kind] = (
+                report_source_kind_counts.get(report_source_kind, 0) + 1
+            )
+
+        for source_summary_input in collect_direct_variability_report_source_summary_inputs(report):
+            if source_summary_input in saved_summary_input_seen:
+                continue
+            saved_summary_input_seen.add(source_summary_input)
+            saved_summary_inputs.append(source_summary_input)
+
+        bundle_label = str(report.get("bundle_label") or "").strip()
+        if not bundle_label:
+            continue
+        if bundle_label not in bundle_label_counts:
+            ordered_bundle_labels.append(bundle_label)
+        bundle_label_counts[bundle_label] = bundle_label_counts.get(bundle_label, 0) + 1
+
+    derived_report_source_kind_counts = [
+        {
+            "report_source_kind": report_source_kind,
+            "count": report_source_kind_counts[report_source_kind],
+        }
+        for report_source_kind in ordered_report_source_kinds
+    ]
+    derived_bundle_label_counts = [
+        {"bundle_label": bundle_label, "count": bundle_label_counts[bundle_label]}
+        for bundle_label in ordered_bundle_labels
+    ]
+    derived_repeated_bundle_labels = [
+        bundle_label
+        for bundle_label in ordered_bundle_labels
+        if bundle_label_counts[bundle_label] > 1
+    ]
+
+    if ordered_report_source_kinds and (
+        payload.get("report_source_kinds") is None
+        or (
+            isinstance(payload.get("report_source_kinds"), list)
+            and not payload.get("report_source_kinds")
+        )
+    ):
+        payload["report_source_kinds"] = ordered_report_source_kinds
+    if derived_report_source_kind_counts and (
+        payload.get("report_source_kind_counts") is None
+        or (
+            isinstance(payload.get("report_source_kind_counts"), list)
+            and not payload.get("report_source_kind_counts")
+        )
+    ):
+        payload["report_source_kind_counts"] = derived_report_source_kind_counts
+    if payload.get("saved_summary_inputs") is None or (
+        isinstance(payload.get("saved_summary_inputs"), list)
+        and not payload.get("saved_summary_inputs")
+        and saved_summary_inputs
+    ):
+        payload["saved_summary_inputs"] = saved_summary_inputs
+    if payload.get("saved_summary_input_count") is None or (
+        not payload.get("saved_summary_input_count") and saved_summary_inputs
+    ):
+        payload["saved_summary_input_count"] = len(saved_summary_inputs)
+    if payload.get("unique_bundle_label_count") is None or (
+        payload.get("unique_bundle_label_count") == 0 and ordered_bundle_labels
+    ):
+        payload["unique_bundle_label_count"] = len(ordered_bundle_labels)
+    if payload.get("bundle_label_counts") is None or (
+        isinstance(payload.get("bundle_label_counts"), list)
+        and not payload.get("bundle_label_counts")
+        and derived_bundle_label_counts
+    ):
+        payload["bundle_label_counts"] = derived_bundle_label_counts
+    if payload.get("repeated_bundle_labels") is None or (
+        isinstance(payload.get("repeated_bundle_labels"), list)
+        and not payload.get("repeated_bundle_labels")
+        and derived_repeated_bundle_labels
+    ):
+        payload["repeated_bundle_labels"] = derived_repeated_bundle_labels
+
+    latest_run_effect = payload.get("latest_run_effect")
+    if not isinstance(latest_run_effect, dict):
+        latest_run_effect = {}
+
+    latest_run_reports: list[dict[str, object]] = []
+    latest_run_report: dict[str, object] | None = None
+    latest_run_bundle_label = str(
+        payload.get("latest_run_bundle_label") or latest_run_effect.get("bundle_label") or ""
+    ).strip()
+    if latest_run_bundle_label:
+        latest_run_reports = [
+            report
+            for report in normalized_reports
+            if str(report.get("bundle_label") or "").strip() == latest_run_bundle_label
+        ]
+        if latest_run_reports:
+            latest_run_report = latest_run_reports[-1]
+    if latest_run_report is None:
+        latest_run_report = normalized_reports[-1]
+    if not latest_run_reports:
+        latest_run_reports = [latest_run_report]
+
+    backfill_direct_variability_latest_run_payload_field(
+        payload,
+        "latest_run_bundle_label",
+        str(latest_run_report.get("bundle_label") or "").strip()
+        or latest_run_effect.get("bundle_label"),
+    )
+    for payload_field_name, effect_field_name in DIRECT_VARIABILITY_LATEST_RUN_EFFECT_FIELD_MAP.items():
+        if payload_field_name == "latest_run_bundle_label":
+            continue
+        backfill_direct_variability_latest_run_payload_field(
+            payload,
+            payload_field_name,
+            latest_run_effect.get(effect_field_name),
+        )
+
+    latest_run_source_summary_inputs = normalize_nonempty_string_list(
+        payload.get("latest_run_source_summary_inputs")
+    )
+    if latest_run_source_summary_inputs:
+        payload["latest_run_source_summary_inputs"] = latest_run_source_summary_inputs
+    else:
+        inferred_inputs: list[str] = []
+        seen_inputs: set[str] = set()
+        for report in latest_run_reports:
+            for source_summary_input in collect_direct_variability_report_source_summary_inputs(
+                report
+            ):
+                if source_summary_input in seen_inputs:
+                    continue
+                seen_inputs.add(source_summary_input)
+                inferred_inputs.append(source_summary_input)
+        latest_run_source_summary_input = str(
+            payload.get("latest_run_source_summary_input")
+            or latest_run_report.get("source_summary_input")
+            or ""
+        ).strip()
+        if latest_run_source_summary_input and latest_run_source_summary_input not in inferred_inputs:
+            inferred_inputs.append(latest_run_source_summary_input)
+        payload["latest_run_source_summary_inputs"] = inferred_inputs
+
+    if not str(payload.get("latest_run_report_source_kind") or "").strip():
+        latest_run_report_source_kind = str(latest_run_report.get("report_source_kind") or "").strip()
+        if latest_run_report_source_kind:
+            payload["latest_run_report_source_kind"] = latest_run_report_source_kind
+
+    if not str(payload.get("latest_run_source_summary_input") or "").strip():
+        latest_report_source_summary_inputs = normalize_nonempty_string_list(
+            payload.get("latest_run_source_summary_inputs")
+        )
+        if latest_report_source_summary_inputs:
+            payload["latest_run_source_summary_input"] = latest_report_source_summary_inputs[0]
+
+    return payload
 
 
 def infer_report_output_prefix(report_json_path: pathlib.Path) -> pathlib.Path:
@@ -6638,11 +6920,23 @@ def annotate_rebuilt_report(
             "direct_variability_saved_summary_input_count": summary.get(
                 "direct_variability_saved_summary_input_count"
             ),
+            "direct_variability_unique_bundle_label_count": summary.get(
+                "direct_variability_unique_bundle_label_count"
+            ),
+            "direct_variability_bundle_label_counts": summary.get(
+                "direct_variability_bundle_label_counts"
+            ),
+            "direct_variability_repeated_bundle_labels": summary.get(
+                "direct_variability_repeated_bundle_labels"
+            ),
             "direct_variability_latest_run_report_source_kind": summary.get(
                 "direct_variability_latest_run_report_source_kind"
             ),
             "direct_variability_latest_run_source_summary_input": summary.get(
                 "direct_variability_latest_run_source_summary_input"
+            ),
+            "direct_variability_latest_run_source_summary_inputs": summary.get(
+                "direct_variability_latest_run_source_summary_inputs"
             ),
             "direct_variability_status": summary.get("direct_variability_status"),
             "direct_variability_run_count": summary.get("direct_variability_run_count"),
@@ -11601,7 +11895,9 @@ def main() -> int:
                 output=direct_variability_completed.stdout,
                 stderr=direct_variability_completed.stderr,
             )
-        direct_variability_payload = json.loads(direct_variability_completed.stdout)
+        direct_variability_payload = backfill_direct_variability_payload_metadata(
+            json.loads(direct_variability_completed.stdout)
+        )
         direct_variability_latest_run_effect = direct_variability_payload.get("latest_run_effect") or {}
         summary["direct_variability_command"] = direct_variability_command
         summary["direct_variability_summary"] = direct_variability_payload
@@ -11624,11 +11920,23 @@ def main() -> int:
         summary["direct_variability_saved_summary_input_count"] = direct_variability_payload.get(
             "saved_summary_input_count"
         )
+        summary["direct_variability_unique_bundle_label_count"] = direct_variability_payload.get(
+            "unique_bundle_label_count"
+        )
+        summary["direct_variability_bundle_label_counts"] = direct_variability_payload.get(
+            "bundle_label_counts"
+        )
+        summary["direct_variability_repeated_bundle_labels"] = direct_variability_payload.get(
+            "repeated_bundle_labels"
+        )
         summary["direct_variability_latest_run_report_source_kind"] = direct_variability_payload.get(
             "latest_run_report_source_kind"
         )
         summary["direct_variability_latest_run_source_summary_input"] = direct_variability_payload.get(
             "latest_run_source_summary_input"
+        )
+        summary["direct_variability_latest_run_source_summary_inputs"] = direct_variability_payload.get(
+            "latest_run_source_summary_inputs"
         )
         summary["direct_variability_status"] = direct_variability_payload.get("status")
         summary["direct_variability_run_count"] = direct_variability_payload.get("run_count")
@@ -11998,6 +12306,21 @@ def main() -> int:
             "direct_variability_saved_summary_inputs="
             f"{json.dumps(summary['direct_variability_saved_summary_inputs'], ensure_ascii=False)}"
         )
+    if summary.get("direct_variability_unique_bundle_label_count") is not None:
+        print(
+            "direct_variability_unique_bundle_label_count="
+            f"{summary['direct_variability_unique_bundle_label_count']}"
+        )
+    if summary.get("direct_variability_bundle_label_counts") is not None:
+        print(
+            "direct_variability_bundle_label_counts="
+            f"{json.dumps(summary['direct_variability_bundle_label_counts'], ensure_ascii=False)}"
+        )
+    if summary.get("direct_variability_repeated_bundle_labels"):
+        print(
+            "direct_variability_repeated_bundle_labels="
+            f"{json.dumps(summary['direct_variability_repeated_bundle_labels'], ensure_ascii=False)}"
+        )
     if summary.get("direct_variability_latest_run_report_source_kind") is not None:
         latest_run_report_source = str(
             summary["direct_variability_latest_run_report_source_kind"]
@@ -12005,9 +12328,19 @@ def main() -> int:
         latest_run_source_summary_input = summary.get(
             "direct_variability_latest_run_source_summary_input"
         )
+        latest_run_source_summary_inputs = summary.get(
+            "direct_variability_latest_run_source_summary_inputs"
+        ) or []
         if latest_run_source_summary_input:
             latest_run_report_source = (
                 f"{latest_run_report_source} via {latest_run_source_summary_input}"
+            )
+        if latest_run_source_summary_inputs and latest_run_source_summary_inputs != [
+            latest_run_source_summary_input
+        ]:
+            latest_run_report_source = (
+                f"{latest_run_report_source} saved-summary-inputs="
+                f"{json.dumps(latest_run_source_summary_inputs, ensure_ascii=False)}"
             )
         print(
             "direct_variability_latest_run_report_source="

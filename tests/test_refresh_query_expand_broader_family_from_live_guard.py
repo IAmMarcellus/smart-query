@@ -384,6 +384,222 @@ def write_direct_variability_summary(
     return summary_path
 
 
+class BackfillDirectVariabilityPayloadMetadataTests(unittest.TestCase):
+    def test_merges_latest_bundle_saved_summary_inputs_across_same_bundle_reports(self) -> None:
+        payload = {
+            "latest_run_bundle_label": "run-a",
+            "latest_run_source_summary_input": None,
+            "latest_run_source_summary_inputs": [],
+            "reports": [
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "saved_direct_variability_summary_report",
+                    "source_summary_input": "/tmp/saved-a.json",
+                    "source_summary_inputs": ["/tmp/saved-a.json"],
+                },
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "bundle_summary_json",
+                    "summary_json": "/tmp/run-a/summary.json",
+                    "source_summary_input": "/tmp/saved-b.json",
+                    "source_summary_inputs": ["/tmp/saved-b.json"],
+                },
+            ],
+        }
+
+        backfilled = MODULE.backfill_direct_variability_payload_metadata(payload)
+
+        self.assertEqual(
+            backfilled["latest_run_source_summary_input"],
+            "/tmp/saved-a.json",
+        )
+        self.assertEqual(
+            backfilled["latest_run_source_summary_inputs"],
+            ["/tmp/saved-a.json", "/tmp/saved-b.json"],
+        )
+        self.assertEqual(
+            backfilled["latest_run_report_source_kind"],
+            "bundle_summary_json",
+        )
+
+    def test_backfills_empty_derived_metadata_arrays_from_reports(self) -> None:
+        payload = {
+            "report_source_kinds": [],
+            "report_source_kind_counts": [],
+            "saved_summary_inputs": [],
+            "saved_summary_input_count": 0,
+            "unique_bundle_label_count": 0,
+            "bundle_label_counts": [],
+            "repeated_bundle_labels": [],
+            "latest_run_bundle_label": "run-b",
+            "reports": [
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "saved_direct_variability_summary_report",
+                    "source_summary_input": "/tmp/saved-a.json",
+                    "source_summary_inputs": ["/tmp/saved-a.json"],
+                },
+                {
+                    "bundle_label": "run-b",
+                    "report_source_kind": "bundle_summary_json",
+                    "summary_json": "/tmp/run-b/summary.json",
+                    "source_summary_input": "/tmp/saved-b.json",
+                    "source_summary_inputs": ["/tmp/saved-b.json"],
+                },
+                {
+                    "bundle_label": "run-b",
+                    "report_source_kind": "bundle_summary_json",
+                    "summary_json": "/tmp/run-b-second/summary.json",
+                },
+            ],
+        }
+
+        backfilled = MODULE.backfill_direct_variability_payload_metadata(payload)
+
+        self.assertEqual(
+            backfilled["report_source_kinds"],
+            ["saved_direct_variability_summary_report", "bundle_summary_json"],
+        )
+        self.assertEqual(
+            backfilled["report_source_kind_counts"],
+            [
+                {
+                    "report_source_kind": "saved_direct_variability_summary_report",
+                    "count": 1,
+                },
+                {"report_source_kind": "bundle_summary_json", "count": 2},
+            ],
+        )
+        self.assertEqual(
+            backfilled["saved_summary_inputs"],
+            ["/tmp/saved-a.json", "/tmp/saved-b.json"],
+        )
+        self.assertEqual(backfilled["saved_summary_input_count"], 2)
+        self.assertEqual(backfilled["unique_bundle_label_count"], 2)
+        self.assertEqual(
+            backfilled["bundle_label_counts"],
+            [
+                {"bundle_label": "run-a", "count": 1},
+                {"bundle_label": "run-b", "count": 2},
+            ],
+        )
+        self.assertEqual(backfilled["repeated_bundle_labels"], ["run-b"])
+
+    def test_backfills_latest_run_source_summary_input_from_inferred_inputs_when_missing(self) -> None:
+        payload = {
+            "latest_run_bundle_label": "run-a",
+            "reports": [
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "bundle_summary_json",
+                    "summary_json": "/tmp/run-a/summary.json",
+                    "source_summary_inputs": ["/tmp/saved-a.json", "/tmp/saved-b.json"],
+                }
+            ],
+        }
+
+        backfilled = MODULE.backfill_direct_variability_payload_metadata(payload)
+
+        self.assertEqual(
+            backfilled["latest_run_source_summary_input"],
+            "/tmp/saved-a.json",
+        )
+        self.assertEqual(
+            backfilled["latest_run_source_summary_inputs"],
+            ["/tmp/saved-a.json", "/tmp/saved-b.json"],
+        )
+
+    def test_backfills_blank_latest_run_provenance_fields_from_reports(self) -> None:
+        payload = {
+            "latest_run_bundle_label": "run-b",
+            "latest_run_report_source_kind": "   ",
+            "latest_run_source_summary_input": "   ",
+            "latest_run_source_summary_inputs": ["   ", "/tmp/saved-b.json", ""],
+            "reports": [
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "saved_direct_variability_summary_report",
+                    "source_summary_input": "/tmp/saved-a.json",
+                    "source_summary_inputs": ["/tmp/saved-a.json"],
+                },
+                {
+                    "bundle_label": "run-b",
+                    "report_source_kind": "bundle_summary_json",
+                    "summary_json": "/tmp/run-b/summary.json",
+                    "source_summary_input": "/tmp/saved-b.json",
+                    "source_summary_inputs": ["   ", "/tmp/saved-b.json"],
+                },
+            ],
+        }
+
+        backfilled = MODULE.backfill_direct_variability_payload_metadata(payload)
+
+        self.assertEqual(
+            backfilled["latest_run_report_source_kind"],
+            "bundle_summary_json",
+        )
+        self.assertEqual(
+            backfilled["latest_run_source_summary_input"],
+            "/tmp/saved-b.json",
+        )
+        self.assertEqual(
+            backfilled["latest_run_source_summary_inputs"],
+            ["/tmp/saved-b.json"],
+        )
+
+    def test_backfills_blank_latest_run_metadata_fields_from_latest_run_effect(self) -> None:
+        payload = {
+            "latest_run_bundle_label": "   ",
+            "latest_run_default_exact_match": None,
+            "latest_run_qmd_order": [],
+            "latest_run_smart_query_order": [],
+            "latest_run_qmd_expansion_prelude": [],
+            "latest_run_smart_query_replay_matches_qmd_default": None,
+            "latest_run_classification": "   ",
+            "latest_run_discussion_value": "   ",
+            "latest_run_effect": {
+                "bundle_label": "run-b",
+                "default_exact_match": True,
+                "qmd_order": ["epsilon.md", "beta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md"],
+                "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_replay_matches_qmd_default": False,
+                "classification": "new_qmd_default_variant_against_existing_smart_query_default",
+                "discussion_value": "widens_qmd_branch_family",
+            },
+            "reports": [
+                {
+                    "bundle_label": "run-a",
+                    "report_source_kind": "saved_direct_variability_summary_report",
+                },
+                {
+                    "bundle_label": "run-b",
+                    "report_source_kind": "bundle_summary_json",
+                },
+            ],
+        }
+
+        backfilled = MODULE.backfill_direct_variability_payload_metadata(payload)
+
+        self.assertEqual(backfilled["latest_run_bundle_label"], "run-b")
+        self.assertTrue(backfilled["latest_run_default_exact_match"])
+        self.assertEqual(backfilled["latest_run_qmd_order"], ["epsilon.md", "beta.md"])
+        self.assertEqual(backfilled["latest_run_smart_query_order"], ["epsilon.md", "beta.md"])
+        self.assertEqual(
+            backfilled["latest_run_qmd_expansion_prelude"],
+            ["expand: retrieval"],
+        )
+        self.assertFalse(backfilled["latest_run_smart_query_replay_matches_qmd_default"])
+        self.assertEqual(
+            backfilled["latest_run_classification"],
+            "new_qmd_default_variant_against_existing_smart_query_default",
+        )
+        self.assertEqual(
+            backfilled["latest_run_discussion_value"],
+            "widens_qmd_branch_family",
+        )
+
+
 class ExtractBundleLabelTests(unittest.TestCase):
     def test_extracts_latest_bundle_label_from_stdout_or_stderr(self) -> None:
         stdout = "replay-aware artifact bundle: /tmp/query-expand-side-by-side/111-old\n"
@@ -11824,26 +12040,43 @@ class MainFlowTests(unittest.TestCase):
                             "classification": "new_qmd_default_variant_against_existing_smart_query_default",
                             "discussion_value": "widens_qmd_branch_family",
                         },
+                        "latest_run_bundle_label": "   ",
+                        "latest_run_default_exact_match": None,
                         "latest_run_report_source_kind": "bundle_summary_json",
                         "latest_run_source_summary_input": None,
+                        "latest_run_qmd_order": [],
+                        "latest_run_smart_query_order": [],
+                        "latest_run_qmd_replay_order": [],
+                        "latest_run_smart_query_replay_order": [],
+                        "latest_run_smart_query_replay_lex_only_order": [],
+                        "latest_run_smart_query_replay_vec_only_order": [],
+                        "latest_run_qmd_after_llm_cache_reset_order": [],
+                        "latest_run_smart_query_after_llm_cache_reset_order": [],
+                        "latest_run_qmd_expansion_prelude": [],
+                        "latest_run_smart_query_expansion_prelude": [],
+                        "latest_run_qmd_default_variant_seen_before_latest_run": None,
+                        "latest_run_smart_query_default_variant_seen_before_latest_run": None,
+                        "latest_run_default_pair_seen_before_latest_run": None,
                         "latest_run_qmd_replay_matches_qmd_default": True,
                         "latest_run_qmd_after_llm_cache_reset_matches_qmd_default": True,
                         "latest_run_smart_query_after_llm_cache_reset_matches_qmd_default": True,
-                        "latest_run_smart_query_replay_matches_qmd_default": False,
-                        "latest_run_smart_query_replay_lex_only_matches_qmd_default": True,
-                        "latest_run_smart_query_replay_vec_only_matches_qmd_default": True,
-                        "latest_run_qmd_replay_variant_seen_before_latest_run": False,
-                        "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": False,
-                        "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": True,
-                        "latest_run_smart_query_replay_variant_seen_before_latest_run": False,
-                        "latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": False,
-                        "latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": True,
+                        "latest_run_smart_query_replay_matches_qmd_default": None,
+                        "latest_run_smart_query_replay_lex_only_matches_qmd_default": None,
+                        "latest_run_smart_query_replay_vec_only_matches_qmd_default": None,
+                        "latest_run_qmd_replay_variant_seen_before_latest_run": None,
+                        "latest_run_qmd_after_llm_cache_reset_variant_seen_before_latest_run": None,
+                        "latest_run_smart_query_after_llm_cache_reset_variant_seen_before_latest_run": None,
+                        "latest_run_smart_query_replay_variant_seen_before_latest_run": None,
+                        "latest_run_smart_query_replay_lex_only_variant_seen_before_latest_run": None,
+                        "latest_run_smart_query_replay_vec_only_variant_seen_before_latest_run": None,
                         "latest_run_qmd_replay_match_increases_qmd_default_count": True,
                         "latest_run_qmd_after_llm_cache_reset_match_increases_qmd_default_count": True,
                         "latest_run_smart_query_after_llm_cache_reset_match_increases_qmd_default_count": True,
-                        "latest_run_smart_query_replay_match_increases_qmd_default_count": False,
-                        "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": True,
-                        "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": True,
+                        "latest_run_smart_query_replay_match_increases_qmd_default_count": None,
+                        "latest_run_smart_query_replay_lex_only_match_increases_qmd_default_count": None,
+                        "latest_run_smart_query_replay_vec_only_match_increases_qmd_default_count": None,
+                        "latest_run_classification": "   ",
+                        "latest_run_discussion_value": "   ",
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first and only rerun if a genuinely new qmd branch shape appears.",
                         "future_guardrail_note": "saved-summary-first direct variability rerereads still own this slice",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; qmd_default=changed (2 variants); smart_query_default=stable (1 variants); exact_matches=1/2; latest_run_discussion_value=widens_qmd_branch_family; latest_run_smart_query_replay_match_increase=False; runtime_retarget_posture=qmd_default_instability_keep_runtime_fixed",
@@ -11908,11 +12141,21 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertEqual(summary["direct_variability_saved_summary_inputs"], [])
             self.assertEqual(summary["direct_variability_saved_summary_input_count"], 0)
+            self.assertEqual(summary["direct_variability_unique_bundle_label_count"], 2)
+            self.assertEqual(
+                summary["direct_variability_bundle_label_counts"],
+                [
+                    {"bundle_label": "run-a", "count": 1},
+                    {"bundle_label": "run-b", "count": 1},
+                ],
+            )
+            self.assertEqual(summary["direct_variability_repeated_bundle_labels"], [])
             self.assertEqual(
                 summary["direct_variability_latest_run_report_source_kind"],
                 "bundle_summary_json",
             )
             self.assertIsNone(summary["direct_variability_latest_run_source_summary_input"])
+            self.assertEqual(summary["direct_variability_latest_run_source_summary_inputs"], [])
             self.assertEqual(
                 summary["direct_variability_status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
@@ -12138,7 +12381,25 @@ class MainFlowTests(unittest.TestCase):
                 payload["status"],
                 "qmd_order_changes_flip_direct_parity_against_stable_smart_query_order",
             )
-            self.assertEqual(summary["direct_variability_summary"], payload)
+            self.assertEqual(
+                summary["direct_variability_summary"]["status"],
+                payload["status"],
+            )
+            self.assertEqual(
+                summary["direct_variability_summary"]["unique_bundle_label_count"],
+                2,
+            )
+            self.assertEqual(
+                summary["direct_variability_summary"]["bundle_label_counts"],
+                [
+                    {"bundle_label": "run-a", "count": 1},
+                    {"bundle_label": "run-b", "count": 1},
+                ],
+            )
+            self.assertEqual(
+                summary["direct_variability_summary"]["latest_run_source_summary_inputs"],
+                [],
+            )
             for report in (pair_report, family_report, reread_report):
                 self.assertEqual(
                     report["direct_variability_inputs"],
@@ -12160,11 +12421,21 @@ class MainFlowTests(unittest.TestCase):
                 )
                 self.assertEqual(report["direct_variability_saved_summary_inputs"], [])
                 self.assertEqual(report["direct_variability_saved_summary_input_count"], 0)
+                self.assertEqual(report["direct_variability_unique_bundle_label_count"], 2)
+                self.assertEqual(
+                    report["direct_variability_bundle_label_counts"],
+                    [
+                        {"bundle_label": "run-a", "count": 1},
+                        {"bundle_label": "run-b", "count": 1},
+                    ],
+                )
+                self.assertEqual(report["direct_variability_repeated_bundle_labels"], [])
                 self.assertEqual(
                     report["direct_variability_latest_run_report_source_kind"],
                     "bundle_summary_json",
                 )
                 self.assertIsNone(report["direct_variability_latest_run_source_summary_input"])
+                self.assertEqual(report["direct_variability_latest_run_source_summary_inputs"], [])
                 self.assertEqual(
                     report["direct_variability_run_count"],
                     2,
@@ -12488,6 +12759,14 @@ class MainFlowTests(unittest.TestCase):
                 stdout_buffer.getvalue(),
             )
             self.assertIn(
+                "direct_variability_unique_bundle_label_count=2",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_bundle_label_counts=[{"bundle_label": "run-a", "count": 1}, {"bundle_label": "run-b", "count": 1}]',
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
                 "direct_variability_latest_run_report_source=bundle_summary_json",
                 stdout_buffer.getvalue(),
             )
@@ -12544,11 +12823,19 @@ class MainFlowTests(unittest.TestCase):
                         ],
                         "saved_summary_inputs": [str(saved_direct_summary)],
                         "saved_summary_input_count": 1,
-                        "latest_run_report_source_kind": "saved_direct_variability_summary_report",
-                        "latest_run_source_summary_input": str(saved_direct_summary),
+                        "latest_run_report_source_kind": "   ",
+                        "latest_run_source_summary_input": "   ",
+                        "latest_run_source_summary_inputs": ["   ", str(saved_direct_summary), ""],
                         "recommended_next_step": "Keep runtime fixed; reuse this summary first.",
                         "summary": "status=qmd_order_changes_flip_direct_parity_against_stable_smart_query_order; exact_matches=0/1",
-                        "reports": [{"bundle_label": "saved-run"}],
+                        "reports": [
+                            {
+                                "bundle_label": "saved-run",
+                                "report_source_kind": "saved_direct_variability_summary_report",
+                                "source_summary_input": str(saved_direct_summary),
+                                "source_summary_inputs": ["   ", str(saved_direct_summary)],
+                            }
+                        ],
                     }
                     write_json_target.parent.mkdir(parents=True, exist_ok=True)
                     write_json_target.write_text(json.dumps(direct_payload) + "\n", encoding="utf-8")
@@ -12600,6 +12887,12 @@ class MainFlowTests(unittest.TestCase):
                 [str(saved_direct_summary)],
             )
             self.assertEqual(summary["direct_variability_saved_summary_input_count"], 1)
+            self.assertEqual(summary["direct_variability_unique_bundle_label_count"], 1)
+            self.assertEqual(
+                summary["direct_variability_bundle_label_counts"],
+                [{"bundle_label": "saved-run", "count": 1}],
+            )
+            self.assertEqual(summary["direct_variability_repeated_bundle_labels"], [])
             self.assertEqual(
                 summary["direct_variability_latest_run_report_source_kind"],
                 "saved_direct_variability_summary_report",
@@ -12607,6 +12900,10 @@ class MainFlowTests(unittest.TestCase):
             self.assertEqual(
                 summary["direct_variability_latest_run_source_summary_input"],
                 str(saved_direct_summary),
+            )
+            self.assertEqual(
+                summary["direct_variability_latest_run_source_summary_inputs"],
+                [str(saved_direct_summary)],
             )
             self.assertEqual(summary["direct_variability_command"], observed_direct_variability_argv)
             self.assertIn(
@@ -12623,6 +12920,14 @@ class MainFlowTests(unittest.TestCase):
             )
             self.assertIn(
                 f"direct_variability_latest_run_report_source=saved_direct_variability_summary_report via {saved_direct_summary}",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                "direct_variability_unique_bundle_label_count=1",
+                stdout_buffer.getvalue(),
+            )
+            self.assertIn(
+                'direct_variability_bundle_label_counts=[{"bundle_label": "saved-run", "count": 1}]',
                 stdout_buffer.getvalue(),
             )
             for report_path in (pair_json, family_json, reread_json):
@@ -12645,6 +12950,12 @@ class MainFlowTests(unittest.TestCase):
                     [str(saved_direct_summary)],
                 )
                 self.assertEqual(report["direct_variability_saved_summary_input_count"], 1)
+                self.assertEqual(report["direct_variability_unique_bundle_label_count"], 1)
+                self.assertEqual(
+                    report["direct_variability_bundle_label_counts"],
+                    [{"bundle_label": "saved-run", "count": 1}],
+                )
+                self.assertEqual(report["direct_variability_repeated_bundle_labels"], [])
                 self.assertEqual(
                     report["direct_variability_latest_run_report_source_kind"],
                     "saved_direct_variability_summary_report",
@@ -12652,6 +12963,10 @@ class MainFlowTests(unittest.TestCase):
                 self.assertEqual(
                     report["direct_variability_latest_run_source_summary_input"],
                     str(saved_direct_summary),
+                )
+                self.assertEqual(
+                    report["direct_variability_latest_run_source_summary_inputs"],
+                    [str(saved_direct_summary)],
                 )
                 self.assertEqual(report["direct_variability_command"], observed_direct_variability_argv)
 

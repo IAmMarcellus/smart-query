@@ -12,6 +12,21 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 20:10 UTC
+
+- Fresh 2026-06-19 20:10 UTC testing/review follow-through stayed narrow on the saved-summary-first broader-family refresh-helper seam and asked one focused question only: if an older direct-variability summary reaches the handoff with blank latest-run provenance root fields, does the current helper recover the authoritative latest-run source kind and saved-summary provenance from the embedded reports instead of preserving misleading blanks?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py`, reran a focused 5-test `python3 -m unittest` shard covering all `BackfillDirectVariabilityPayloadMetadataTests` plus the saved-summary reuse path, then reran the matching focused `pytest` shard (`5 passed`, `143 deselected`).
+- [x] The fresh local-qmd-backed comparison stayed concrete where it matters: a synthetic stale-root reread anchored to local bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json` now re-anchors `latest_run_report_source_kind=bundle_summary_json` and keeps `/tmp/sq-20260618T1613Z-direct-no-rerank-variability-summary.json` as the primary saved-summary provenance path instead of carrying blank root fields.
+- [x] Saved-summary-first broader-family handoff now repairs stale blank latest-run provenance too, not only empty arrays/counts: blank/whitespace root `latest_run_report_source_kind`, `latest_run_source_summary_input`, and `latest_run_source_summary_inputs` normalize and backfill from embedded latest-run reports before summary/report/stdout carry.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run tightened saved-summary handoff fidelity on older/stale blank-root summary shapes; it still did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
+## Evidence gathered on 2026-06-19 19:15 UTC
+
+- Fresh 2026-06-19 19:15 UTC testing/review follow-through stayed narrow on the saved-summary-first broader-family refresh-helper seam and asked one focused question only: if an older direct-variability summary reaches the handoff with stale empty derived arrays/counts at root, does the current helper recover that provenance/count evidence from the embedded reports instead of preserving misleading empties?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py`, then reran a focused 5-test `python3 -m unittest` shard covering all `BackfillDirectVariabilityPayloadMetadataTests` plus the two main refresh-helper saved-summary reuse/write paths.
+- [x] The refresh-helper handoff now keeps schema-evolved saved-summary metadata honest too: empty root `report_source_kinds`, `report_source_kind_counts`, `saved_summary_inputs`, `saved_summary_input_count`, `unique_bundle_label_count`, `bundle_label_counts`, and `repeated_bundle_labels` are repopulated from embedded reports before broader-family summary/report/stdout carry.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run tightened saved-summary handoff fidelity on older/stale summary shapes; it still did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 18:15 UTC
 
 - Fresh 2026-06-19 18:15 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: after multiple saved summaries collapse into one authoritative raw-bundle report, does the summary still keep a primary saved-summary provenance path explicit instead of leaving only the merged provenance list?

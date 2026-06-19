@@ -159,6 +159,7 @@ def load_direct_variability_metadata(prior_family_report_json: pathlib.Path) -> 
 DIRECT_VARIABILITY_STDOUT_EXCLUDED_KEYS = {
     "direct_variability_latest_run_report_source_kind",
     "direct_variability_latest_run_source_summary_input",
+    "direct_variability_latest_run_source_summary_inputs",
     "direct_variability_summary",
 }
 
@@ -245,6 +246,24 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             f"{json.dumps(metadata['direct_variability_saved_summary_inputs'], ensure_ascii=False)}"
         )
         emitted_keys.add("direct_variability_saved_summary_inputs")
+    if metadata.get("direct_variability_unique_bundle_label_count") is not None:
+        print(
+            "direct_variability_unique_bundle_label_count="
+            f"{metadata['direct_variability_unique_bundle_label_count']}"
+        )
+        emitted_keys.add("direct_variability_unique_bundle_label_count")
+    if metadata.get("direct_variability_bundle_label_counts") is not None:
+        print(
+            "direct_variability_bundle_label_counts="
+            f"{json.dumps(metadata['direct_variability_bundle_label_counts'], ensure_ascii=False)}"
+        )
+        emitted_keys.add("direct_variability_bundle_label_counts")
+    if metadata.get("direct_variability_repeated_bundle_labels"):
+        print(
+            "direct_variability_repeated_bundle_labels="
+            f"{json.dumps(metadata['direct_variability_repeated_bundle_labels'], ensure_ascii=False)}"
+        )
+        emitted_keys.add("direct_variability_repeated_bundle_labels")
     if metadata.get("direct_variability_latest_run_report_source_kind") is not None:
         latest_run_report_source = str(
             metadata["direct_variability_latest_run_report_source_kind"]
@@ -252,9 +271,19 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
         latest_run_source_summary_input = metadata.get(
             "direct_variability_latest_run_source_summary_input"
         )
+        latest_run_source_summary_inputs = metadata.get(
+            "direct_variability_latest_run_source_summary_inputs"
+        ) or []
         if latest_run_source_summary_input:
             latest_run_report_source = (
                 f"{latest_run_report_source} via {latest_run_source_summary_input}"
+            )
+        if latest_run_source_summary_inputs and latest_run_source_summary_inputs != [
+            latest_run_source_summary_input
+        ]:
+            latest_run_report_source = (
+                f"{latest_run_report_source} saved-summary-inputs="
+                f"{json.dumps(latest_run_source_summary_inputs, ensure_ascii=False)}"
             )
         print(
             "direct_variability_latest_run_report_source="
@@ -264,6 +293,7 @@ def print_direct_variability_provenance(metadata: dict[str, Any]) -> None:
             {
                 "direct_variability_latest_run_report_source_kind",
                 "direct_variability_latest_run_source_summary_input",
+                "direct_variability_latest_run_source_summary_inputs",
             }
         )
     if metadata.get("direct_variability_status") is not None:
