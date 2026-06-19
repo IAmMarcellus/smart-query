@@ -1282,6 +1282,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             "saved summary input paths: "
             f"{json.dumps(saved_summary_inputs, ensure_ascii=False)}"
         )
+    bundle_label_counts = summary.get("bundle_label_counts") or []
+    if bundle_label_counts:
+        lines.append(
+            "bundle label counts: "
+            f"{json.dumps(bundle_label_counts, ensure_ascii=False)}"
+        )
     repeated_bundle_labels = summary.get("repeated_bundle_labels") or []
     if repeated_bundle_labels:
         lines.append(

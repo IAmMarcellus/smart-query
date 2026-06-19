@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 12:05 UTC
+
+- Fresh 2026-06-19 12:05 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle human-reread seam and asked one focused question only: does the non-JSON reread now actually surface `bundle_label_counts`, or were same-bundle reuse counts still effectively JSON-only?
+- [x] Focused verification stayed explicit and parity-backed: updated `scripts/summarize_query_expand_direct_variability.py`, reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, and reran a focused 4-test `python3 -m unittest` shard covering the mixed-source same-bundle JSON regression plus the deduped/raw-bundle and mixed-source human reread witnesses.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: synthesized `/tmp/sq-20260619T1205Z-direct-no-rerank-mixed-source-bundle-label-counts-saved-summary.json` from local bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json`, rerendered it beside the raw bundle, and confirmed the human reread now prints `bundle label counts: [{"bundle_label": "1781799207840513192-1717003", "count": 2}]` alongside `unique bundle labels: 1`, `repeated bundle labels: ["1781799207840513192-1717003"]`, and the existing distinct per-report qmd/smart-query prelude witnesses.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This closes one more same-bundle human-reread evidence gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 10:45 UTC
 
 - Fresh 2026-06-19 10:45 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus human-reread seam and asked one focused question only: when both inputs share the same bundle label, does the manual human summary still keep qmd lexical-expansion-only witness differences visible without reopening JSON?

@@ -1493,6 +1493,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertEqual(rendered["unique_bundle_label_count"], 1)
             self.assertEqual(
+                rendered["bundle_label_counts"],
+                [{"bundle_label": "run-a", "count": 2}],
+            )
+            self.assertEqual(
                 rendered["repeated_bundle_labels"],
                 ["run-a"],
             )
@@ -1602,6 +1606,10 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered,
             )
             self.assertIn("unique bundle labels: 1", rendered)
+            self.assertIn(
+                'bundle label counts: [{"bundle_label": "1781799207840513192-1717003", "count": 2}]',
+                rendered,
+            )
             self.assertIn(
                 'repeated bundle labels: ["1781799207840513192-1717003"]',
                 rendered,
