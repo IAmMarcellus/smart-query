@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Keep first saved-summary provenance explicit after multi-summary dedupe
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When multiple saved summaries contribute provenance to one deduped authoritative same-label raw-bundle report, keep `source_summary_input` / `latest_run_source_summary_input` populated with the first normalized saved-summary path instead of nulling the single-value field just because merged `source_summary_inputs` has length greater than one.
+- Preserve the full merged `source_summary_inputs` list alongside that primary path so mixed-source rereads stay reviewable without obscuring which saved summary should be treated as the canonical first provenance witness.
+
 ## 2026-06-19 — Prefer raw-bundle authority for same-label latest-run root fields
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a saved-summary report and a raw local bundle share the same `bundle_label`, the summary root's `latest_run_*` fields must prefer the raw bundle's report authority instead of depending on input order or whichever same-label report happened to sort last incidentally.

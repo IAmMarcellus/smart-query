@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 18:15 UTC
+
+- Fresh 2026-06-19 18:15 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: after multiple saved summaries collapse into one authoritative raw-bundle report, does the summary still keep a primary saved-summary provenance path explicit instead of leaving only the merged provenance list?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, reran a focused 5-test `python3 -m unittest` shard covering overlapping dedupe, new multi-saved-summary primary provenance, identical saved-summary dedupe, and both same-label raw-authority regressions, then reran the full `python3 -m unittest tests.test_summarize_query_expand_direct_variability` file (`Ran 29 tests`, `OK`).
+- [x] The fresh local-qmd-backed comparison stayed concrete where it matters: authoritative raw-bundle rereads still own newest-run/root fields, but now keep `source_summary_input` / `latest_run_source_summary_input` populated with the first normalized saved-summary path while also preserving the merged `source_summary_inputs=[...]` list.
+- [x] Same-label mixed-source rereads now have checked primary-provenance fidelity on top of the earlier authority split: per-report lines stay distinct, summary-root newest-run fields stay pinned to the raw bundle, and deduped multi-summary rereads keep both merged provenance and the first saved-summary path reviewers would expect to cite first.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run closed the last unchecked multi-saved-summary primary-provenance gap; it still did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 18:05 UTC
 
 - Fresh 2026-06-19 18:05 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: if the saved summary is passed first, do the summary-root newest-run fields still stay anchored to the raw local bundle instead of drifting with input order?

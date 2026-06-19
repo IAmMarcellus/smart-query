@@ -1258,8 +1258,88 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 "bundle_summary_json",
             )
             self.assertEqual(
+                rendered["reports"][0]["source_summary_input"],
+                str(saved_summary_path),
+            )
+            self.assertEqual(
                 rendered["reports"][0]["source_summary_inputs"],
                 [str(saved_summary_path)],
+            )
+
+    def test_main_deduped_raw_bundle_with_multiple_saved_summaries_keeps_first_input_as_primary_provenance(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "run-a",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+            )
+            saved_summary_path_a = root / "saved-direct-variability-summary-a.json"
+            saved_summary_path_a.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(run_a)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            saved_summary_path_b = root / "saved-direct-variability-summary-b.json"
+            saved_summary_path_b.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [
+                            {"summary_json": str(run_a)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path_a),
+                    str(saved_summary_path_b),
+                    str(run_a.parent),
+                    "--json",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = json.loads(stdout.getvalue())
+            self.assertEqual(rendered["input_report_count"], 3)
+            self.assertEqual(rendered["duplicate_report_count"], 2)
+            self.assertEqual(rendered["run_count"], 1)
+            self.assertEqual(
+                rendered["latest_run_source_summary_input"],
+                str(saved_summary_path_a),
+            )
+            self.assertEqual(
+                rendered["latest_run_source_summary_inputs"],
+                [str(saved_summary_path_a), str(saved_summary_path_b)],
+            )
+            self.assertEqual(
+                rendered["reports"][0]["report_source_kind"],
+                "bundle_summary_json",
+            )
+            self.assertEqual(
+                rendered["reports"][0]["source_summary_input"],
+                str(saved_summary_path_a),
+            )
+            self.assertEqual(
+                rendered["reports"][0]["source_summary_inputs"],
+                [str(saved_summary_path_a), str(saved_summary_path_b)],
             )
 
     def test_main_dedupes_identical_saved_summary_inputs_but_keeps_all_summary_paths(self) -> None:
@@ -1322,8 +1402,16 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 [str(saved_summary_path_a), str(saved_summary_path_b)],
             )
             self.assertEqual(
+                rendered["latest_run_source_summary_input"],
+                str(saved_summary_path_a),
+            )
+            self.assertEqual(
                 rendered["latest_run_source_summary_inputs"],
                 [str(saved_summary_path_a), str(saved_summary_path_b)],
+            )
+            self.assertEqual(
+                rendered["reports"][0]["source_summary_input"],
+                str(saved_summary_path_a),
             )
             self.assertEqual(
                 rendered["reports"][0]["source_summary_inputs"],

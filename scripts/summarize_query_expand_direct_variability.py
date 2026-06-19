@@ -147,14 +147,15 @@ def preferred_source_summary_input(
     source_summary_input: object,
     source_summary_inputs: list[str] | None = None,
 ) -> str | None:
-    source_summary_input_text = str(source_summary_input or "").strip()
     normalized_source_summary_inputs = [
         str(item or "").strip() for item in (source_summary_inputs or []) if str(item or "").strip()
     ]
+    if normalized_source_summary_inputs:
+        return normalized_source_summary_inputs[0]
+
+    source_summary_input_text = str(source_summary_input or "").strip()
     if source_summary_input_text:
         return source_summary_input_text
-    if len(normalized_source_summary_inputs) == 1:
-        return normalized_source_summary_inputs[0]
     return None
 
 
