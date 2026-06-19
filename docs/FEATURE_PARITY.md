@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 18:05 UTC
+
+- Fresh 2026-06-19 18:05 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: if the saved summary is passed first, do the summary-root newest-run fields still stay anchored to the raw local bundle instead of drifting with input order?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, then reran a focused 4-test `python3 -m unittest` shard covering saved-summary human latest-run witnesses, mixed-source replay distinctness, the existing same-label raw-authority regression, and the new saved-summary-first same-label regression.
+- [x] The fresh local-qmd comparison stayed concrete: reran `python3 scripts/summarize_query_expand_direct_variability.py /tmp/sq-20260619T1545Z-direct-no-rerank-mixed-source-replay-witness-saved-summary.json target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003 --json` plus the matching human `grep` slice and confirmed `latest_run_report_source_kind=bundle_summary_json`, `latest_run_summary_json=.../1781799207840513192-1717003/summary.json`, and the root latest-run qmd/smart-query replay, lex-only replay, and vec-only replay witnesses all still match the raw local qmd-backed bundle.
+- [x] Same-label mixed-source rereads now have checked input-order independence on the authority split too: whether the raw bundle or saved summary is passed first, per-report lines stay distinct and the summary-root newest-run fields stay pinned to the raw bundle while preserving saved-summary provenance.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run closed the last unchecked same-label input-order evidence gap; it still did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 16:15 UTC
 
 - Fresh 2026-06-19 16:15 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus same-bundle seam and asked one focused question only: when both inputs share the same checked bundle label, do the summary root's newest-run fields stay anchored to the raw local bundle regardless of input order?

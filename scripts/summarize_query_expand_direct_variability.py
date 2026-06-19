@@ -143,6 +143,21 @@ def merge_report_source_summary_inputs(*reports: dict[str, Any]) -> list[str]:
     return merged_inputs
 
 
+def preferred_source_summary_input(
+    source_summary_input: object,
+    source_summary_inputs: list[str] | None = None,
+) -> str | None:
+    source_summary_input_text = str(source_summary_input or "").strip()
+    normalized_source_summary_inputs = [
+        str(item or "").strip() for item in (source_summary_inputs or []) if str(item or "").strip()
+    ]
+    if source_summary_input_text:
+        return source_summary_input_text
+    if len(normalized_source_summary_inputs) == 1:
+        return normalized_source_summary_inputs[0]
+    return None
+
+
 def merge_duplicate_report_provenance(
     primary_report: dict[str, Any],
     *other_reports: dict[str, Any],
@@ -156,6 +171,14 @@ def merge_duplicate_report_provenance(
         merged_report["source_summary_inputs"] = merged_source_summary_inputs
     else:
         merged_report.pop("source_summary_inputs", None)
+    merged_source_summary_input = preferred_source_summary_input(
+        merged_report.get("source_summary_input"),
+        merged_source_summary_inputs,
+    )
+    if merged_source_summary_input:
+        merged_report["source_summary_input"] = merged_source_summary_input
+    else:
+        merged_report.pop("source_summary_input", None)
     return merged_report
 
 
@@ -565,20 +588,22 @@ def format_report_source_segment(
     source_summary_inputs: list[str] | None = None,
     summary_json: object = None,
 ) -> str:
-    source_segment = normalize_report_source_kind(report_source_kind)
+    source_kind = normalize_report_source_kind(report_source_kind)
+    source_segment = source_kind
     source_summary_input_text = str(source_summary_input or "").strip()
     summary_json_text = str(summary_json or "").strip()
     normalized_source_summary_inputs = [
         str(item or "").strip() for item in (source_summary_inputs or []) if str(item or "").strip()
     ]
 
-    if source_summary_input_text:
+    if source_summary_input_text and source_kind != REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON:
         source_segment = f"{source_segment} via {source_summary_input_text}"
     if summary_json_text:
         source_segment = f"{source_segment} summary-json={summary_json_text}"
-    if normalized_source_summary_inputs and normalized_source_summary_inputs != [
-        source_summary_input_text
-    ]:
+    if normalized_source_summary_inputs and (
+        normalized_source_summary_inputs != [source_summary_input_text]
+        or source_kind == REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON
+    ):
         source_segment = (
             f"{source_segment} saved-summary-inputs="
             f"{json.dumps(normalized_source_summary_inputs, ensure_ascii=False)}"
@@ -1065,6 +1090,10 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     latest_run_source_summary_inputs = merge_report_source_summary_inputs(
         *(latest_bundle_reports or [latest_report])
     )
+    latest_run_source_summary_input = preferred_source_summary_input(
+        latest_report.get("source_summary_input"),
+        latest_run_source_summary_inputs,
+    )
 
     summary = {
         "label_set": labels,
@@ -1101,9 +1130,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_report_source_kind": normalize_report_source_kind(
             latest_report.get("report_source_kind")
         ),
-        "latest_run_source_summary_input": (
-            str(latest_report.get("source_summary_input") or "").strip() or None
-        ),
+        "latest_run_source_summary_input": latest_run_source_summary_input,
         "latest_run_source_summary_inputs": latest_run_source_summary_inputs,
         "latest_run_summary_json": (
             str(latest_report.get("summary_json") or "").strip() or None
