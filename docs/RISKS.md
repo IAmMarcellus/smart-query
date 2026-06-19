@@ -8,7 +8,7 @@
    - Impact: Results point to the wrong lines or show misleading snippets, which undermines trust quickly.
    - Mitigation: Treat source mapping as a first-class concern and test chunk-to-source projections aggressively.
 
-3. Over-coupling to OpenMem
+3. Over-coupling to one downstream system
    - Impact: smart-query stops being a standalone retrieval product and becomes just an internal dependency.
    - Mitigation: Keep CLI and library use cases first-class and evaluate the product on its own merits.
 
@@ -38,4 +38,4 @@
 
 10. Product-boundary drift
    - Impact: smart-query slowly absorbs modeled-memory responsibilities and becomes confused in scope.
-   - Mitigation: keep the retrieval boundary explicit and leave modeling to OpenMem.
+   - Mitigation: keep the retrieval boundary explicit and leave higher-order modeling to downstream systems.

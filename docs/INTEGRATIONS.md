@@ -4,21 +4,21 @@
 
 smart-query will be built as:
 - a standalone Rust retrieval engine
-- a direct dependency of OpenMem
-- a tool that remains independently useful outside OpenMem and OpenClaw
+- a reusable dependency for downstream search, memory, and agent systems
+- a tool that remains independently useful outside any one host or product
 
 In the larger stack:
-- patched OpenClaw `memory-core` stays active
-- OpenMem becomes the selected backend under `memory-core`
-- OpenMem imports smart-query for raw retrieval
+- orchestration and modeled-memory layers stay outside smart-query
+- downstream systems import or call smart-query for raw retrieval
+- smart-query remains focused on retrieval rather than host-specific memory behavior
 
 ## Why this is the chosen path
 
 This gives us the combination we want:
 - a clean Rust replacement for QMD
-- strong separation between retrieval and modeled memory
-- preserved dreaming in OpenClaw because `memory-core` stays alive
+- strong separation between retrieval and higher-order memory behavior
 - a reusable retrieval engine that can stand on its own
+- a clean foundation for many downstream integrations
 
 ## Role split in the stack
 
@@ -30,13 +30,13 @@ This gives us the combination we want:
 - reranking
 - raw result formatting
 
-### OpenMem owns
+### Downstream memory / agent layers own
 - user, agent, and relationship modeling
 - observation storage
 - confidence and contradiction handling
 - unified response composition
 
-### patched OpenClaw memory-core owns
+### Orchestration / host layers own
 - orchestration
 - backend dispatch
 - dreaming
@@ -44,34 +44,33 @@ This gives us the combination we want:
 
 ## How the chosen integration works
 
-### In OpenMem
-1. OpenMem receives a memory query.
-2. OpenMem calls smart-query for raw retrieval hits.
+### In a downstream memory system
+1. A higher-level memory system receives a query.
+2. It calls smart-query for raw retrieval hits.
 3. smart-query returns raw results.
-4. OpenMem adds modeled memory data and returns the unified response.
+4. The downstream system adds any higher-order memory or synthesis it owns.
 
-### In OpenClaw
-1. Agent calls `memory_search`.
-2. `memory-core` routes to `open-mem` as the selected backend.
-3. OpenMem calls smart-query.
-4. OpenMem returns raw smart-query hits plus modeled additions.
-5. `memory-core` continues to handle dreaming and orchestration.
+### In a host/orchestrator
+1. An agent or tool calls into a memory/search surface.
+2. The host routes the request to its selected backend or service.
+3. That backend/service calls smart-query for raw retrieval.
+4. The host/backend returns raw results and any additional higher-level output it owns.
 
-## Why smart-query is not being built as an OpenClaw-only component
+## Why smart-query is not being built as a host-only component
 
 That would make the retrieval engine too narrow.
 
 smart-query should be usable:
 - as a standalone CLI
 - as a Rust library
-- underneath OpenMem
-- potentially in other hosts later
+- underneath higher-level memory systems
+- in multiple hosts or products over time
 
-## Why smart-query is not being built as OpenMem itself
+## Why smart-query is not being built as a modeled-memory product
 
 Retrieval and modeled memory are different product concerns.
 
-If smart-query absorbed OpenMem's responsibilities, the result would likely be:
+If smart-query absorbed higher-order memory responsibilities, the result would likely be:
 - bigger scope
 - blurrier boundaries
 - slower delivery
@@ -87,11 +86,11 @@ So smart-query should preserve the useful behavior contract, not depend on the o
 
 ## Deferred alternatives
 
-### Separate process-only integration with OpenMem
+### Separate process-only integration with downstream systems
 Deferred. A process boundary may exist later, but the default development path is direct Rust dependency plus clean interfaces.
 
-### OpenClaw using smart-query directly as the backend
-Deferred for now. The current design routes OpenClaw through OpenMem so modeled memory and raw retrieval stay unified.
+### Host using smart-query directly as the backend
+Deferred for now. Some stacks may route through a higher-order memory layer so modeled memory and raw retrieval stay unified.
 
 ### Hosted-first retrieval service
 Deferred. smart-query starts local-first.
@@ -110,12 +109,12 @@ This matters more than strict implementation parity with every legacy QMD detail
 
 ### Locked choices
 - standalone Rust retrieval engine
-- imported directly by OpenMem
-- useful outside OpenMem
+- imported directly by downstream systems
+- useful outside any one downstream system
 - designed to preserve qmd-style raw retrieval trust
 
 ### Explicitly not the MVP path
-- OpenClaw-only implementation
+- host-only implementation
 - modeled memory inside smart-query
 - dependency on legacy QMD internals
 - hosted-first architecture

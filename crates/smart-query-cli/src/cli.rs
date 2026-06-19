@@ -56,8 +56,8 @@ Maintenance:
 AI agents & integrations:
   - smart-query stays retrieval-only on the current runnable subset.
   - qmd-specific mcp, skill, and bench CLI surfaces are not implemented here yet.
-  - The broader stack still expects patched OpenClaw memory-core, smart-query for retrieval,
-    and OpenMem layered on top.
+  - Higher-level orchestration, memory modeling, and agent-specific behavior are expected
+    to live outside smart-query.
 
 Global options:
   --corpus-root <path>         - Read from an ad hoc corpus root when not using a collection

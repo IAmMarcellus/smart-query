@@ -7,12 +7,10 @@ smart-query is being built as a standalone local-first Rust retrieval engine wit
 - Rust library
 - optional daemon/API mode later
 
-In the broader memory stack:
-- patched OpenClaw `memory-core` remains the orchestrator
-- OpenMem is the selected backend under `memory-core`
-- OpenMem imports smart-query for raw retrieval
-
-smart-query itself stays focused on retrieval.
+In the broader stack:
+- orchestration stays outside smart-query
+- higher-level systems can import or call smart-query for raw retrieval
+- smart-query itself stays focused on retrieval
 
 ## Core architectural rule
 
@@ -54,14 +52,14 @@ And it should not absorb:
 - result ranking and snippet extraction
 - qmd-compatible raw result behavior where required
 
-### OpenMem owns on top of smart-query
+### Higher-level systems own on top of smart-query
 - event ingestion
 - observation extraction
 - profile materialization
 - confidence and contradiction handling
-- unified memory response composition
+- unified response composition
 
-### patched OpenClaw memory-core owns
+### Orchestration / host layers own
 - memory orchestration
 - dreaming
 - backend dispatch
@@ -95,7 +93,7 @@ And it should not absorb:
    - preserves path, line ranges, scores, and snippet content
 
 7. **Library Interface**
-   - exposes retrieval calls to OpenMem without forcing a process shell-out in development mode
+   - exposes retrieval calls to downstream systems without forcing a process shell-out in development mode
 
 8. **CLI Interface**
    - supports indexing, search, diagnostics, and compatibility checks
@@ -118,12 +116,12 @@ And it should not absorb:
 4. Rerank candidates.
 5. Format final raw hits with path, line ranges, scores, and snippets.
 
-### C. OpenMem integration flow
+### C. Downstream integration flow
 
-1. OpenMem receives a memory query.
-2. OpenMem calls smart-query through the library interface or adapter layer.
+1. A higher-level system receives a query.
+2. It calls smart-query through the library interface or adapter layer.
 3. smart-query returns raw retrieval hits.
-4. OpenMem adds modeled memory on top without altering the raw channel.
+4. The downstream system adds any higher-level output it owns without altering the raw retrieval channel.
 
 ## Suggested repository structure
 
@@ -275,7 +273,7 @@ It does not need to copy every QMD implementation detail. It needs to preserve t
 - add reranking
 
 ### Phase 3
-- add OpenMem integration surface
+- add downstream integration surface
 - add qmd-compatibility fixtures and regression tests
 - harden CLI and diagnostics
 

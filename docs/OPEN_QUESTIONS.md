@@ -16,7 +16,7 @@
   - path / line mapping
   - snippet / excerpt grounding
   - stable result identity for downstream tooling
-- The CLI / output contract should remain compatible where existing OpenMem / OpenClaw workflows actually depend on it.
+- The CLI / output contract should remain compatible where real downstream workflows actually depend on it.
 - Collection/index lifecycle behavior should remain predictable enough that users can safely move from qmd without losing trust.
 - Compatibility should be judged primarily on **same-or-better end results**, not on matching qmd internals.
 
@@ -46,7 +46,7 @@
 - How much broader side-by-side evidence is enough before claiming the project is a trustworthy replacement even when some behavior is intentionally different?
 
 ## Integration shape
-- Should OpenMem start with smart-query primarily as a Rust library and treat CLI/process integration as a compatibility bridge rather than the center of the design?
+- Should downstream systems start with smart-query primarily as a Rust library and treat CLI/process integration as a compatibility bridge rather than the center of the design?
 - When, if ever, does daemon mode become a genuinely better product boundary instead of premature infrastructure?
 
 ## Quality and benchmarking

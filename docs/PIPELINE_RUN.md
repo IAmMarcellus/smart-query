@@ -10,7 +10,7 @@
   - Create a Rust rewrite and replacement for QMD.
   - Name the project `smart-query`.
   - Keep smart-query standalone and useful on its own.
-  - Align it with the patched OpenClaw + OpenMem memory architecture.
+  - Align it with higher-level memory and orchestration architectures without baking in one downstream product name.
 
 ## Standing decision
 

@@ -7,14 +7,13 @@ smart-query is a standalone, local-first Rust retrieval engine.
 smart-query is being built as:
 - a Rust rewrite and replacement for QMD
 - a standalone retrieval product with its own CLI, library, and optional daemon/API modes
-- the retrieval engine used by **OpenMem**
+- a reusable retrieval engine for local-first search and memory workflows
 - a system designed to preserve qmd-style retrieval behavior while improving reliability, portability, and long-term maintainability
 
 In the broader memory architecture:
-- **step 1:** fork and patch OpenClaw so `memory-core` supports pluggable backends
-- **smart-query** becomes the new retrieval engine
-- **OpenMem** imports smart-query and adds modeled memory on top
-- patched OpenClaw `memory-core` keeps dreaming and orchestration active while using OpenMem as the backend
+- smart-query is the retrieval layer
+- higher-level systems can import or call it for raw retrieval
+- orchestration, modeling, and agent-specific memory behavior stay outside the retrieval engine
 
 ## Main goal
 
@@ -39,7 +38,7 @@ QMD is strong conceptually, but a Rust rewrite opens up better control over:
 - performance tuning
 - long-term maintainability
 
-smart-query exists to be the retrieval foundation that OpenMem and other tools can trust.
+smart-query exists to be a retrieval foundation that downstream tools and memory systems can trust.
 
 ## Ideal final product
 
@@ -49,7 +48,7 @@ The ideal final product is an agent-agnostic retrieval engine that can:
 - rerank and return high-quality raw evidence snippets
 - expose CLI, library, daemon, MCP, or HTTP interfaces as needed
 - act as a drop-in successor to QMD-style retrieval flows
-- remain useful on its own even when OpenMem is not present
+- remain useful on its own even when no higher-level memory system is present
 
 ## Product boundary
 
@@ -68,15 +67,15 @@ The ideal final product is an agent-agnostic retrieval engine that can:
 - confidence and contradiction handling for modeled memory
 - context packet generation beyond retrieval-oriented output
 
-Those higher-order functions belong to **OpenMem**.
+Those higher-order functions belong to downstream systems built on top of retrieval.
 
 ## MVP scope
 
 The MVP will prove that:
 1. smart-query can replace QMD as a local retrieval engine
 2. smart-query can match or exceed QMD-style raw retrieval behavior on core memory workloads
-3. smart-query can be embedded or called cleanly by OpenMem
-4. smart-query can support the patched OpenClaw + OpenMem architecture without degrading the agent-facing raw search experience
+3. smart-query can be embedded or called cleanly by downstream tools and services
+4. smart-query can support higher-level memory and agent architectures without degrading the agent-facing raw search experience
 
 ## Workspace scaffold status
 
@@ -109,12 +108,30 @@ Benchmark harness:
 - runs the fixture-backed Criterion harness at `crates/smart-query-core/benches/fixture_retrieval.rs`
 - currently benchmarks deterministic corpus loads plus representative lexical-search queries on the fixture, expanded, nested-path, richer-full-output, and footnote corpora
 
+## npm wrapper scaffold
+
+The repo now also includes an initial npm wrapper scaffold under `npm/`.
+
+Current status:
+- npm wrapper now includes a postinstall downloader for release binaries
+- supports local linking against a built Rust binary
+- expects GitHub Release assets to exist for fully automatic `npm install -g` style distribution
+
+Quick local usage:
+- `cargo build --release -p smart-query-cli`
+- `npm --prefix npm link`
+- `smart-query --help`
+
+Release/publish details:
+- `docs/RELEASES.md` — GitHub Release asset contract, npm publish flow, and required automation/secrets
+
 ## Document map
 
 - `docs/PRD.md` — product definition and locked MVP scope
 - `docs/ARCHITECTURE.md` — chosen architecture, storage and indexing design, interfaces, and roadmap
-- `docs/INTEGRATIONS.md` — chosen role in the smart-query + OpenMem + patched-OpenClaw stack
+- `docs/INTEGRATIONS.md` — chosen role in the broader retrieval + orchestration stack
 - `docs/TASKS.md` — phased roadmap and prioritized implementation work
 - `docs/RISKS.md` — major risks, failure modes, and mitigations
 - `docs/STATUS.md` — current project state
 - `docs/PIPELINE_RUN.md` — execution guidance for future implementation runs
+- `docs/RELEASES.md` — release automation and npm distribution contract

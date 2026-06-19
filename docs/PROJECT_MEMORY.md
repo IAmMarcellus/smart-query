@@ -4,20 +4,20 @@
 smart-query
 
 ## One-line thesis
-smart-query is a standalone Rust retrieval engine that replaces QMD and serves as the raw retrieval substrate underneath OpenMem.
+smart-query is a standalone Rust retrieval engine that replaces QMD and serves as a raw retrieval substrate for higher-level systems.
 
 ## Core mission
 Deliver a trustworthy local-first retrieval engine with strong lexical and vector search, good reranking, reliable path and line-range snippet mapping, and qmd-compatible raw-result behavior where it matters.
 
 ## Role in the broader stack
-- patched OpenClaw `memory-core` stays active and keeps dreaming/orchestration
-- OpenMem becomes the selected backend under patched `memory-core`
-- smart-query powers OpenMem raw retrieval
+- host/orchestration layers can stay active and keep their own orchestration behaviors
+- higher-level memory or agent systems can sit above smart-query
+- smart-query powers raw retrieval underneath them
 
 ## What success looks like
 - raw retrieval quality matches or beats current QMD on real memory workloads
 - path and line-range output are trustworthy
-- OpenMem can depend on smart-query without shell-level brittleness
+- downstream systems can depend on smart-query without shell-level brittleness
 - the feature surface is at least on par with the original QMD project for the targeted workflows
 
 ## Current stage
@@ -38,11 +38,11 @@ The project is past scaffold-only status. The current state is a live, fixture-b
 - vector retrieval
 - reranking
 - qmd-compatible raw result formatting
-- library interface for OpenMem
+- library interface for downstream systems
 
 ## Important constraints
 - smart-query must remain a retrieval engine, not a modeled-memory system
-- smart-query must be useful on its own, outside OpenMem
+- smart-query must be useful on its own, outside any one downstream system
 - raw retrieval must stay clearly visible and trustworthy
 - feature parity with current QMD must be tracked explicitly, not assumed
 

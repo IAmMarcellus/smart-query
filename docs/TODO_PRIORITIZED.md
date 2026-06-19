@@ -271,7 +271,7 @@
 ## LATER
 
 1. **Operationalize the product boundary**
-   - Migration-critical: preserve workflow-level compatibility, trustworthy result identity, path/line mapping, snippet grounding, and the CLI/output contract that real OpenMem/OpenClaw flows depend on.
+   - Migration-critical: preserve workflow-level compatibility, trustworthy result identity, path/line mapping, snippet grounding, and the CLI/output contract that real downstream/OpenClaw flows depend on.
    - Explicitly allowed to diverge: internals, exact ranking order when qmd is noisy, decimal-level score parity, and legacy qmd quirks that do not matter to end results.
    - Replacement bar: same-or-better end results with equal-or-better performance, not under-the-hood parity.
 

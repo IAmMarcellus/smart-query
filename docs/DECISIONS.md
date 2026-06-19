@@ -183,15 +183,15 @@
 
 ## 2026-04-10 — Keep retrieval and modeled memory separate
 - smart-query owns retrieval only.
-- OpenMem owns user/agent/relationship modeling and unified response composition.
+- Higher-level memory systems own user/agent/relationship modeling and unified response composition.
 
 ## 2026-04-10 — Patch OpenClaw memory-core first
 - The first implementation step for the broader stack is to fork and patch OpenClaw so `memory-core` supports pluggable backends.
-- This preserves dreaming and memory orchestration while allowing OpenMem to become a backend.
+- This preserves dreaming and memory orchestration while allowing a higher-level memory backend to plug in.
 
-## 2026-04-10 — smart-query is the raw retrieval substrate for OpenMem
-- OpenMem imports smart-query directly.
-- OpenClaw agents should keep getting trustworthy raw retrieval through smart-query even when OpenMem augments results.
+## 2026-04-10 — smart-query is the raw retrieval substrate for downstream systems
+- Downstream systems can import smart-query directly.
+- OpenClaw agents should keep getting trustworthy raw retrieval through smart-query even when higher-level systems augment results.
 
 ## 2026-04-10 — Preserve qmd-compatible result behavior where it matters
 - The goal is not byte-for-byte cloning of QMD internals.
