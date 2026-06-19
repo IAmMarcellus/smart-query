@@ -1320,11 +1320,21 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{','.join(outside_pool) or '<none>'}"
         )
     for report in summary.get("reports") or []:
+        report_source = normalize_report_source_kind(report.get("report_source_kind"))
+        report_source_summary_input = str(report.get("source_summary_input") or "").strip()
+        report_source_segment = report_source
+        if report_source_summary_input:
+            report_source_segment = (
+                f"{report_source_segment} via {report_source_summary_input}"
+            )
         lines.append(
             "- "
-            f"{report.get('bundle_label')}: match={report.get('default_exact_match')} "
+            f"{report.get('bundle_label')}: source={report_source_segment} "
+            f"match={report.get('default_exact_match')} "
             f"qmd={','.join(report.get('qmd_order') or []) or '<none>'} "
-            f"smart-query={','.join(report.get('smart_query_order') or []) or '<none>'}"
+            f"smart-query={','.join(report.get('smart_query_order') or []) or '<none>'} "
+            "smart-query-prelude="
+            f"{json.dumps(report.get('smart_query_expansion_prelude') or [], ensure_ascii=False)}"
         )
     lines.append(f"recommended next step: {summary.get('recommended_next_step', '<none>')}")
     lines.append(f"summary: {summary['summary']}")

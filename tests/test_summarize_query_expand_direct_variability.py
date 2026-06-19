@@ -1412,6 +1412,68 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 [["lex: saved-summary-only witness"], []],
             )
 
+    def test_main_mixed_saved_summary_and_raw_bundle_human_reread_keeps_source_and_prelude_distinct(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run_a = self.write_summary(
+                root,
+                "1781799207840513192-1717003",
+                label="broader standalone expand no-rerank",
+                qmd_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                qmd_replay_order=["beta.md", "epsilon.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                smart_query_replay_order=["beta.md", "epsilon.md", "zeta.md", "delta.md", "gamma.md", "alpha.md"],
+                smart_query_replay_lex_only_order=["beta.md", "epsilon.md", "zeta.md"],
+                smart_query_replay_vec_only_order=["zeta.md", "epsilon.md", "beta.md", "delta.md", "gamma.md", "alpha.md"],
+                qmd_after_reset_order=["epsilon.md", "beta.md", "zeta.md", "alpha.md", "delta.md", "gamma.md"],
+                qmd_prelude=["expand: retrieval", "lex: definition of retrieval"],
+                smart_query_prelude=[],
+            )
+            embedded_report = MODULE.summarize_report(run_a)
+            embedded_report.pop("summary_json", None)
+            embedded_report["smart_query_expansion_prelude"] = ["lex: saved-summary-only witness"]
+            saved_summary_path = root / "saved-direct-variability-summary.json"
+            saved_summary_path.write_text(
+                json.dumps(
+                    {
+                        "status": "placeholder",
+                        "reports": [embedded_report],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            stdout = io.StringIO()
+
+            with mock.patch(
+                "sys.argv",
+                [
+                    str(MODULE_PATH),
+                    str(saved_summary_path),
+                    str(run_a.parent),
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = MODULE.main()
+
+            self.assertEqual(exit_code, 0)
+            rendered = stdout.getvalue()
+            self.assertIn(
+                "report sources: bundle_summary_json=1, saved_direct_variability_summary_report=1",
+                rendered,
+            )
+            self.assertIn(
+                'smart-query expansion prelude variants: [["lex: saved-summary-only witness"], []]',
+                rendered,
+            )
+            self.assertIn(
+                f'- 1781799207840513192-1717003: source=saved_direct_variability_summary_report via {saved_summary_path} match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query-prelude=["lex: saved-summary-only witness"]',
+                rendered,
+            )
+            self.assertIn(
+                '- 1781799207840513192-1717003: source=bundle_summary_json match=True qmd=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query=epsilon.md,beta.md,zeta.md,alpha.md,delta.md,gamma.md smart-query-prelude=[]',
+                rendered,
+            )
+
     def test_expand_summary_inputs_rejects_saved_summary_without_report_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = pathlib.Path(temp_dir)

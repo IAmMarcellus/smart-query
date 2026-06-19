@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 10:11 UTC
+
+- Fresh 2026-06-19 10:11 UTC testing/review follow-through stayed narrow on the mixed saved-summary + raw-bundle direct live-qmd broader query-shaped-corpus no-rerank human-reread seam and asked one focused question only: when both inputs share the same bundle label, does the manual human summary still make the raw local-qmd-backed branch visibly distinct from the saved-summary witness branch?
+- [x] Focused verification stayed explicit and parity-backed: updated `scripts/summarize_query_expand_direct_variability.py`, reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, and reran a focused 3-test `python3 -m unittest` shard covering JSON distinctness, the new mixed-input human-summary regression, and the saved-summary human latest-run witness path.
+- [x] The fresh local-qmd comparison kept the slice concrete instead of synthetic-only: synthesized `/tmp/sq-20260619T1007Z-direct-no-rerank-mixed-source-saved-summary.json` from local bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json`, rerendered it beside the raw bundle into `/tmp/sq-20260619T1007Z-direct-no-rerank-mixed-source-human-reread.json` and `.txt`, and confirmed both preserved `report_source_kinds=['bundle_summary_json', 'saved_direct_variability_summary_report']`, `smart_query_expansion_prelude_variants=[["lex: synthetic saved-summary-only witness"], []]`, raw latest-run qmd/smart-query order witnesses, and distinct per-report human lines carrying source plus smart-query prelude provenance.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This closes one more mixed-input human-reread evidence/provenance gap, not a runtime gap, so keep the trio ignored, keep runtime fixed, and keep preferring the saved 10-run candidate-limit plus saved 12-run no-rerank summaries before any more live reruns.
+
 ## Evidence gathered on 2026-06-19 08:48 UTC
 
 - Fresh 2026-06-19 08:48 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus reread seam and asked one focused question only: after the recent backfill work, do saved-summary human rereads now surface smart-query’s latest lex-only / vec-only replay witnesses explicitly enough to review without reopening JSON?
