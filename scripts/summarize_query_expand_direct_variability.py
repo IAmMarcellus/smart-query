@@ -1479,7 +1479,19 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             "qmd-prelude="
             f"{json.dumps(report.get('qmd_expansion_prelude') or [], ensure_ascii=False)} "
             "smart-query-prelude="
-            f"{json.dumps(report.get('smart_query_expansion_prelude') or [], ensure_ascii=False)}"
+            f"{json.dumps(report.get('smart_query_expansion_prelude') or [], ensure_ascii=False)} "
+            "qmd-replay="
+            f"{','.join(report.get('qmd_replay_order') or []) or '<none>'} "
+            "smart-query-replay="
+            f"{','.join(report.get('smart_query_replay_order') or []) or '<none>'} "
+            "smart-query-replay-lex-only="
+            f"{','.join(report.get('smart_query_replay_lex_only_order') or []) or '<none>'} "
+            "smart-query-replay-vec-only="
+            f"{','.join(report.get('smart_query_replay_vec_only_order') or []) or '<none>'} "
+            "qmd-after-reset="
+            f"{','.join(report.get('qmd_after_llm_cache_reset_order') or []) or '<none>'} "
+            "smart-query-after-reset="
+            f"{','.join(report.get('smart_query_after_llm_cache_reset_order') or []) or '<none>'}"
         )
     lines.append(f"recommended next step: {summary.get('recommended_next_step', '<none>')}")
     lines.append(f"summary: {summary['summary']}")
