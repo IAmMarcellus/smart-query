@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 22:15 UTC
+
+- Fresh 2026-06-19 22:15 UTC testing/review follow-through stayed narrow on the saved-summary-first candidate-limit broader-family refresh-helper seam and asked one focused question only: if the saved 10-run candidate-limit summary arrives at the handoff with blank latest-run witness fields plus null distinct-bundle count metadata at root, does the current helper recover the checked newest-run branch from `latest_run_effect` and embedded reports instead of preserving stale root gaps?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/refresh_query_expand_broader_family_from_live_guard.py tests/test_refresh_query_expand_broader_family_from_live_guard.py`, reran the focused 5-test `python3 -m unittest tests.test_refresh_query_expand_broader_family_from_live_guard.BackfillDirectVariabilityPayloadMetadataTests` shard, then reran the matching `pytest` shard (`5 passed`, `144 deselected`).
+- [x] The fresh local-qmd-backed comparison stayed concrete where it matters: a synthetic stale-root payload derived from `/tmp/sq-20260619T0214Z-direct-candidate-limit-variability-summary.json` now backfills `unique_bundle_label_count=10`, ten `bundle_label_counts` entries, `repeated_bundle_labels=[]`, and re-anchors `latest_run_bundle_label=1781835408691471934-2184237`, `latest_run_qmd_order=['epsilon.md', 'beta.md']`, `latest_run_smart_query_order=['epsilon.md', 'beta.md']`, and the checked qmd expansion prelude to local bundle `target/probe-artifacts/query-expand-side-by-side/1781835408691471934-2184237/summary.json`.
+- [x] Saved-summary-first broader-family handoff now has one more explicit checked schema-evolution guarantee: actual candidate-limit saved summaries with stale blank latest-run root witnesses and null distinct-bundle count fields still recover both latest-run effect metadata and distinct-bundle evidence from embedded reports before broader-family summary/report/stdout carry.
+- [~] Candidate-limit and no-rerank direct parity are still not safe to call stable. This run proved the saved 10-run candidate-limit summary shape is reviewable without a runtime rerun; it still did not surface one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 20:10 UTC
 
 - Fresh 2026-06-19 20:10 UTC testing/review follow-through stayed narrow on the saved-summary-first broader-family refresh-helper seam and asked one focused question only: if an older direct-variability summary reaches the handoff with blank latest-run provenance root fields, does the current helper recover the authoritative latest-run source kind and saved-summary provenance from the embedded reports instead of preserving misleading blanks?
