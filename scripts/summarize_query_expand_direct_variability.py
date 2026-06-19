@@ -110,6 +110,55 @@ def expand_summary_inputs(raw_inputs: list[str]) -> list[pathlib.Path]:
     return expanded_paths
 
 
+def collect_report_source_summary_inputs(report: dict[str, Any]) -> list[str]:
+    inputs: list[str] = []
+    seen_inputs: set[str] = set()
+
+    raw_inputs = report.get("source_summary_inputs")
+    if isinstance(raw_inputs, list):
+        for raw_input in raw_inputs:
+            normalized_input = str(raw_input or "").strip()
+            if not normalized_input or normalized_input in seen_inputs:
+                continue
+            seen_inputs.add(normalized_input)
+            inputs.append(normalized_input)
+
+    raw_input = str(report.get("source_summary_input") or "").strip()
+    if raw_input and raw_input not in seen_inputs:
+        seen_inputs.add(raw_input)
+        inputs.append(raw_input)
+
+    return inputs
+
+
+def merge_report_source_summary_inputs(*reports: dict[str, Any]) -> list[str]:
+    merged_inputs: list[str] = []
+    seen_inputs: set[str] = set()
+    for report in reports:
+        for source_summary_input in collect_report_source_summary_inputs(report):
+            if source_summary_input in seen_inputs:
+                continue
+            seen_inputs.add(source_summary_input)
+            merged_inputs.append(source_summary_input)
+    return merged_inputs
+
+
+def merge_duplicate_report_provenance(
+    primary_report: dict[str, Any],
+    *other_reports: dict[str, Any],
+) -> dict[str, Any]:
+    merged_report = dict(primary_report)
+    merged_source_summary_inputs = merge_report_source_summary_inputs(
+        *other_reports,
+        primary_report,
+    )
+    if merged_source_summary_inputs:
+        merged_report["source_summary_inputs"] = merged_source_summary_inputs
+    else:
+        merged_report.pop("source_summary_inputs", None)
+    return merged_report
+
+
 def summarize_saved_summary_report(
     report: dict[str, Any],
     *,
@@ -140,6 +189,7 @@ def summarize_saved_summary_report(
         summary = dict(resolved_summary_report)
         summary["report_source_kind"] = REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY
         summary["source_summary_input"] = str(summary_source_path)
+        summary["source_summary_inputs"] = [str(summary_source_path)]
         return summary
 
     bundle_label = report.get("bundle_label")
@@ -160,6 +210,7 @@ def summarize_saved_summary_report(
         "label": report.get("label") or (resolved_summary_report or {}).get("label"),
         "report_source_kind": REPORT_SOURCE_KIND_SAVED_DIRECT_VARIABILITY_SUMMARY,
         "source_summary_input": str(summary_source_path),
+        "source_summary_inputs": [str(summary_source_path)],
     }
     for output_key, _ in PRIMARY_ORDER_FIELDS:
         if isinstance(report.get(output_key), list):
@@ -241,6 +292,7 @@ def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
         "bundle_label": summary_path.parent.name,
         "label": payload.get("label"),
         "report_source_kind": REPORT_SOURCE_KIND_BUNDLE_SUMMARY_JSON,
+        "source_summary_inputs": [],
     }
     for output_key, payload_key in PRIMARY_ORDER_FIELDS:
         summary[output_key] = normalize_sequence(payload.get(payload_key))
@@ -330,7 +382,15 @@ def dedupe_reports(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]],
         duplicate_report_count += 1
         existing_report = deduped_reports[existing_index]
         if should_replace_deduped_report(existing_report, report):
-            deduped_reports[existing_index] = report
+            deduped_reports[existing_index] = merge_duplicate_report_provenance(
+                report,
+                existing_report,
+            )
+        else:
+            deduped_reports[existing_index] = merge_duplicate_report_provenance(
+                existing_report,
+                report,
+            )
 
     return deduped_reports, duplicate_report_count
 
@@ -410,8 +470,9 @@ def summarize_report_sources(reports: list[dict[str, Any]]) -> dict[str, Any]:
         source_kind = normalize_report_source_kind(report.get("report_source_kind"))
         source_kind_counts[source_kind] = source_kind_counts.get(source_kind, 0) + 1
 
-        source_summary_input = str(report.get("source_summary_input") or "").strip()
-        if source_summary_input and source_summary_input not in seen_saved_summary_inputs:
+        for source_summary_input in collect_report_source_summary_inputs(report):
+            if source_summary_input in seen_saved_summary_inputs:
+                continue
             seen_saved_summary_inputs.add(source_summary_input)
             saved_summary_inputs.append(source_summary_input)
 
@@ -935,6 +996,7 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "latest_run_source_summary_input": (
             str(latest_report.get("source_summary_input") or "").strip() or None
         ),
+        "latest_run_source_summary_inputs": collect_report_source_summary_inputs(latest_report),
         "latest_run_default_exact_match": latest_run_effect.get("default_exact_match"),
         "latest_run_qmd_order": latest_run_effect.get("qmd_order"),
         "latest_run_smart_query_order": latest_run_effect.get("smart_query_order"),
@@ -1196,9 +1258,17 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     )
     latest_run_source = str(summary.get("latest_run_report_source_kind") or "unavailable")
     latest_run_source_summary_input = summary.get("latest_run_source_summary_input")
+    latest_run_source_summary_inputs = summary.get("latest_run_source_summary_inputs") or []
     if latest_run_source_summary_input:
         latest_run_source = (
             f"{latest_run_source} via {latest_run_source_summary_input}"
+        )
+    if latest_run_source_summary_inputs and latest_run_source_summary_inputs != [
+        latest_run_source_summary_input
+    ]:
+        latest_run_source = (
+            f"{latest_run_source} saved-summary-inputs="
+            f"{json.dumps(latest_run_source_summary_inputs, ensure_ascii=False)}"
         )
     lines.append(f"latest run report source: {latest_run_source}")
     lines.append(
@@ -1322,10 +1392,18 @@ def render_human_summary(summary: dict[str, Any]) -> str:
     for report in summary.get("reports") or []:
         report_source = normalize_report_source_kind(report.get("report_source_kind"))
         report_source_summary_input = str(report.get("source_summary_input") or "").strip()
+        report_source_summary_inputs = collect_report_source_summary_inputs(report)
         report_source_segment = report_source
         if report_source_summary_input:
             report_source_segment = (
                 f"{report_source_segment} via {report_source_summary_input}"
+            )
+        if report_source_summary_inputs and report_source_summary_inputs != [
+            report_source_summary_input
+        ]:
+            report_source_segment = (
+                f"{report_source_segment} saved-summary-inputs="
+                f"{json.dumps(report_source_summary_inputs, ensure_ascii=False)}"
             )
         lines.append(
             "- "

@@ -1,5 +1,10 @@
 # Decisions
 
+## 2026-06-19 — Preserve deduped saved-summary provenance on surviving direct-variability rereads
+- The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
+- When an identical raw bundle or later saved summary wins direct-summary dedupe, preserve the merged saved-summary input provenance on the surviving report/root/latest-run fields and human report lines instead of silently dropping which checked saved summary participated.
+- Use that explicit deduped provenance to keep saved-summary-first parity checks honest and reviewable before reopening live reruns or runtime work.
+
 ## 2026-06-19 — Keep saved-summary human rereads explicit about default variant and stable-pool context
 - The active broader direct `expand:` contract call still belongs in comparison tooling and checked artifacts, not in smart-query runtime behavior.
 - When a saved direct-variability summary already carries qmd / smart-query default variant arrays and frequencies plus the stable smart-query reference-pool relation, human stdout must render that aggregate default/pool context too instead of leaving it recoverable only from JSON/root fields.
