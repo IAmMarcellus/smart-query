@@ -12,6 +12,13 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 02:14 UTC
+
+- Fresh 2026-06-19 02:14 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit seam and spent one checked ignored rerun plus one saved-summary+bundle reread instead of more tooling work.
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m unittest tests.test_summarize_query_expand_direct_variability` and `cargo test -q -p smart-query-cli --test qmd_side_by_side query_expand_document_broader_query_shaped_corpus_candidate_limit_matches_live_qmd_order -- --ignored --exact --nocapture`, then summarized the carried 9-run saved candidate-limit report plus fresh bundle `1781835408691471934-2184237` into `/tmp/sq-20260619T0214Z-direct-candidate-limit-variability-summary.json`.
+- [x] The fresh local-qmd comparison still supports the same runtime call, now on a 10-run sample: `qmd_default changed (6 variants)` while `smart_query_default` stayed fixed, `exact_matches=4/10`, `qmd_replay_matches=4/10`, `smart_query_replay_matches=0/10`, and stable-pool diagnosis still reads `qmd_variants_escape_stable_smart_query_default_pool`.
+- [~] Candidate-limit direct parity is still not safe to call stable. Latest bundle `1781835408691471934-2184237` only repeated the existing exact-match branch on `epsilon.md, beta.md` (`latest_run_discussion_value=repeats_existing_exact_match_branch`) while smart-query replay still missed qmd default, so keep the trio ignored, prefer the saved 10-run candidate-limit summary plus the saved 12-run no-rerank summary as the first reread input, and do not reopen runtime work unless a genuinely new qmd branch shape or one repeated smart-query-side defect begins to dominate.
+
 ## Evidence gathered on 2026-06-19 00:45 UTC
 
 - Fresh 2026-06-19 00:45 UTC testing/review follow-through kept the slice narrow on the still-open direct live-qmd broader query-shaped-corpus candidate-limit/no-rerank seam and finished the standalone rebuild stdout carry surface instead of spending another live rerun.
