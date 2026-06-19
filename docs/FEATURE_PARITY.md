@@ -12,6 +12,14 @@ Legend:
 - [~] partially implemented, unstable, or only narrowly evidenced
 - [ ] not implemented yet
 
+## Evidence gathered on 2026-06-19 16:05 UTC
+
+- Fresh 2026-06-19 16:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus no-rerank seam and asked one focused question only: does the saved 12-run reread now make it explicit that the current instability call comes from twelve distinct checked local-qmd-backed bundles rather than same-bundle reuse or hidden duplicates?
+- [x] Focused verification stayed explicit and parity-backed: reran `python3 -m py_compile scripts/summarize_query_expand_direct_variability.py tests/test_summarize_query_expand_direct_variability.py`, then reran a focused 2-test `python3 -m unittest` shard covering the saved-summary human witness path plus the mixed-source replay-witness distinctness path.
+- [x] The fresh local-qmd comparison stayed concrete: rerendered `/tmp/sq-20260618T1613Z-direct-no-rerank-variability-summary.json` into `/tmp/sq-20260619T1610Z-direct-no-rerank-distinct-bundle-rerender.json` plus `/tmp/sq-20260619T1610Z-direct-no-rerank-distinct-bundle-rerender.txt`, then matched the reread’s newest-run default/replay/lex-only/vec-only/after-reset and prelude witnesses back to local bundle `target/probe-artifacts/query-expand-side-by-side/1781799207840513192-1717003/summary.json`.
+- [x] The saved no-rerank reread now has an explicit checked distinct-bundle claim on the human surface too: `unique bundle labels: 12`, twelve `bundle label counts` entries with count `1`, and no `repeated bundle labels:` line while latest run bundle `1781799207840513192-1717003 / match=True`, `stable-pool diagnosis: qmd_variants_rotate_within_stable_smart_query_default_pool`, and `runtime retarget posture: qmd_default_instability_keep_runtime_fixed` remain unchanged.
+- [~] No-rerank direct parity is still not safe to call stable. This run tightened evidence fidelity around the saved 12-run sample; it did not produce one repeated smart-query miss, so keep the trio ignored and keep runtime fixed.
+
 ## Evidence gathered on 2026-06-19 14:05 UTC
 
 - Fresh 2026-06-19 14:05 UTC testing/review follow-through stayed narrow on the saved-summary-first direct live-qmd broader query-shaped-corpus candidate-limit seam and asked one focused question only: does the saved 10-run reread still make it explicit that the current instability diagnosis comes from ten distinct checked local-qmd-backed bundles rather than same-bundle evidence reuse?
