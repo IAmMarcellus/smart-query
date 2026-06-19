@@ -11,7 +11,7 @@ from typing import Any
 
 
 DEFAULT_SUMMARY_NAME = "summary.json"
-BUNDLE_LABEL_SEQUENCE_RE = re.compile(r"^(?P<sequence>\d{16,20})-\d+$")
+BUNDLE_LABEL_SEQUENCE_RE = re.compile(r"^(?P<sequence>\d{16,20})-(?P<suffix>\d+)$")
 PRIMARY_ORDER_FIELDS = (
     ("qmd_order", "qmd_order"),
     ("smart_query_order", "smart_query_order"),
@@ -273,13 +273,13 @@ def normalize_sequence(value: Any) -> list[str]:
     return normalized
 
 
-def parse_bundle_label_sequence(bundle_label: object) -> int | None:
+def parse_bundle_label_sequence(bundle_label: object) -> tuple[int, int] | None:
     if not isinstance(bundle_label, str):
         return None
     match = BUNDLE_LABEL_SEQUENCE_RE.fullmatch(bundle_label.strip())
     if match is None:
         return None
-    return int(match.group("sequence"))
+    return (int(match.group("sequence")), int(match.group("suffix")))
 
 
 def summarize_report(summary_path: pathlib.Path) -> dict[str, Any]:
@@ -410,7 +410,7 @@ def order_reports_for_analysis(reports: list[dict[str, Any]]) -> tuple[list[dict
         ordered_reports = sorted(
             reports_with_input_positions,
             key=lambda report: (
-                int(parse_bundle_label_sequence(report.get("bundle_label")) or 0),
+                parse_bundle_label_sequence(report.get("bundle_label")) or (0, 0),
                 int(report["input_position"]),
             ),
         )

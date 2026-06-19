@@ -1842,6 +1842,60 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
         )
         self.assertTrue(summary["latest_run_default_exact_match"])
 
+    def test_summarize_reports_orders_same_sequence_bundle_labels_by_numeric_suffix(self) -> None:
+        reports = [
+            {
+                "bundle_label": "1781763447022688990-1261739",
+                "label": "broader standalone expand no-rerank",
+                "qmd_order": ["epsilon.md", "alpha.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_replay_order": ["epsilon.md", "alpha.md", "zeta.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "alpha.md", "zeta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_expansion_prelude": [],
+                "default_exact_match": False,
+            },
+            {
+                "bundle_label": "1781763447022688990-1261740",
+                "label": "broader standalone expand no-rerank",
+                "qmd_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_lex_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_replay_vec_only_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "smart_query_after_llm_cache_reset_order": ["epsilon.md", "beta.md", "zeta.md"],
+                "qmd_expansion_prelude": ["expand: retrieval"],
+                "smart_query_expansion_prelude": [],
+                "default_exact_match": True,
+            },
+        ]
+
+        summary = MODULE.summarize_reports(list(reversed(reports)))
+
+        self.assertEqual(summary["report_ordering_strategy"], "bundle_label_sequence_ascending")
+        self.assertEqual(
+            [report["bundle_label"] for report in summary["reports"]],
+            ["1781763447022688990-1261739", "1781763447022688990-1261740"],
+        )
+        self.assertEqual(summary["reports"][0]["input_position"], 2)
+        self.assertEqual(summary["reports"][1]["input_position"], 1)
+        self.assertEqual(summary["latest_run_bundle_label"], "1781763447022688990-1261740")
+        self.assertTrue(summary["latest_run_default_exact_match"])
+        self.assertEqual(
+            summary["latest_run_effect"]["classification"],
+            "new_qmd_default_variant_against_existing_smart_query_default",
+        )
+        self.assertEqual(
+            summary["latest_run_effect"]["discussion_value"],
+            "widens_qmd_branch_family",
+        )
+
     def test_summarize_reports_marks_stable_mismatch_as_runtime_target(self) -> None:
         reports = [
             {
