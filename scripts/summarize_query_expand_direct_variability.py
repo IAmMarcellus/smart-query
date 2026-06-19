@@ -491,6 +491,37 @@ def summarize_report_sources(reports: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def summarize_bundle_labels(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    bundle_label_counts: dict[str, int] = {}
+    ordered_bundle_labels: list[str] = []
+
+    for report in reports:
+        bundle_label = str(report.get("bundle_label") or "").strip()
+        if not bundle_label:
+            continue
+        if bundle_label not in bundle_label_counts:
+            ordered_bundle_labels.append(bundle_label)
+        bundle_label_counts[bundle_label] = bundle_label_counts.get(bundle_label, 0) + 1
+
+    repeated_bundle_labels = [
+        bundle_label
+        for bundle_label in ordered_bundle_labels
+        if bundle_label_counts[bundle_label] > 1
+    ]
+    return {
+        "unique_bundle_label_count": len(bundle_label_counts),
+        "bundle_label_counts": [
+            {
+                "bundle_label": bundle_label,
+                "count": bundle_label_counts[bundle_label],
+            }
+            for bundle_label in ordered_bundle_labels
+        ],
+        "repeated_bundle_labels": repeated_bundle_labels,
+        "has_repeated_bundle_labels": bool(repeated_bundle_labels),
+    }
+
+
 def summarize_variant_frequencies(reports: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
     buckets: dict[tuple[str, ...], dict[str, Any]] = {}
     for report in reports:
@@ -950,6 +981,8 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
             qmd_variants,
             stable_reference=smart_query_variants[0],
         )
+    report_source_summary = summarize_report_sources(reports)
+    bundle_label_summary = summarize_bundle_labels(reports)
     runtime_retarget = summarize_runtime_retarget_posture(
         qmd_variants=qmd_variants,
         smart_query_variants=smart_query_variants,
@@ -957,7 +990,6 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         run_count=len(reports),
         stable_pool_relation=stable_pool_relation,
     )
-    report_source_summary = summarize_report_sources(reports)
     latest_run_effect = summarize_latest_run_effect(reports)
     latest_report = reports[-1]
 
@@ -971,6 +1003,9 @@ def summarize_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "report_source_kind_counts": report_source_summary["report_source_kind_counts"],
         "saved_summary_inputs": report_source_summary["saved_summary_inputs"],
         "saved_summary_input_count": report_source_summary["saved_summary_input_count"],
+        "unique_bundle_label_count": bundle_label_summary["unique_bundle_label_count"],
+        "bundle_label_counts": bundle_label_summary["bundle_label_counts"],
+        "repeated_bundle_labels": bundle_label_summary["repeated_bundle_labels"],
         "status": status,
         "qmd_default_order_relation": qmd_relation,
         "smart_query_default_order_relation": smart_query_relation,
@@ -1138,6 +1173,10 @@ def render_human_summary(summary: dict[str, Any]) -> str:
             f"{summary['exact_match_count']}/{summary['run_count']}"
         ),
         (
+            "unique bundle labels: "
+            f"{summary.get('unique_bundle_label_count', 0)}"
+        ),
+        (
             "qmd default variants: "
             f"{len(qmd_default_order_variants)}"
         ),
@@ -1242,6 +1281,12 @@ def render_human_summary(summary: dict[str, Any]) -> str:
         lines.append(
             "saved summary input paths: "
             f"{json.dumps(saved_summary_inputs, ensure_ascii=False)}"
+        )
+    repeated_bundle_labels = summary.get("repeated_bundle_labels") or []
+    if repeated_bundle_labels:
+        lines.append(
+            "repeated bundle labels: "
+            f"{json.dumps(repeated_bundle_labels, ensure_ascii=False)}"
         )
     latest_run_effect = summary.get("latest_run_effect") or {}
     lines.append(

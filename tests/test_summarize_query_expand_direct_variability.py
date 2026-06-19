@@ -1491,6 +1491,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
                 rendered["smart_query_expansion_prelude_variants"],
                 [["lex: saved-summary-only witness"], []],
             )
+            self.assertEqual(rendered["unique_bundle_label_count"], 1)
+            self.assertEqual(
+                rendered["repeated_bundle_labels"],
+                ["run-a"],
+            )
 
     def test_main_deduped_raw_bundle_human_reread_keeps_saved_summary_input_provenance(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -1594,6 +1599,11 @@ class SummarizeQueryExpandDirectVariabilityTests(unittest.TestCase):
             )
             self.assertIn(
                 'smart-query expansion prelude variants: [["lex: saved-summary-only witness"], []]',
+                rendered,
+            )
+            self.assertIn("unique bundle labels: 1", rendered)
+            self.assertIn(
+                'repeated bundle labels: ["1781799207840513192-1717003"]',
                 rendered,
             )
             self.assertIn(
