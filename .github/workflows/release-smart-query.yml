@@ -21,24 +21,12 @@ jobs:
             target: x86_64-unknown-linux-gnu
             binary: smart-query
             archive_suffix: .tar.gz
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            binary: smart-query
-            archive_suffix: .tar.gz
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            binary: smart-query
-            archive_suffix: .tar.gz
           - os: macos-latest
             target: aarch64-apple-darwin
             binary: smart-query
             archive_suffix: .tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            binary: smart-query.exe
-            archive_suffix: .tar.gz
-          - os: windows-latest
-            target: aarch64-pc-windows-msvc
             binary: smart-query.exe
             archive_suffix: .tar.gz
 
@@ -50,13 +38,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-
-      - name: Install Linux cross linker
-        if: runner.os == 'Linux' && matrix.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-          echo 'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc' >> "$GITHUB_ENV"
 
       - name: Build smart-query CLI
         run: cargo build --release -p smart-query-cli --target ${{ matrix.target }}

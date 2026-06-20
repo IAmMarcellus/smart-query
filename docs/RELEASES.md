@@ -14,15 +14,12 @@ with the wrapper automatically downloading a matching platform binary from GitHu
 
 ## Release asset contract
 
-The npm wrapper expects GitHub Release assets named exactly like:
+The npm wrapper currently expects GitHub Release assets named exactly like:
 
 ```text
 smart-query-v<version>-x86_64-unknown-linux-gnu.tar.gz
-smart-query-v<version>-aarch64-unknown-linux-gnu.tar.gz
-smart-query-v<version>-x86_64-apple-darwin.tar.gz
 smart-query-v<version>-aarch64-apple-darwin.tar.gz
 smart-query-v<version>-x86_64-pc-windows-msvc.tar.gz
-smart-query-v<version>-aarch64-pc-windows-msvc.tar.gz
 ```
 
 Each archive must contain just the executable at archive root:
@@ -40,6 +37,8 @@ The workflow:
 3. packages the CLI into the exact archive names above
 4. uploads those assets to the GitHub Release
 5. publishes the npm wrapper from `npm/` if `NPM_TOKEN` is configured
+
+The current workflow intentionally targets the subset that already builds reliably on hosted runners for this repo: Linux x64, Apple Silicon macOS, and Windows x64.
 
 ## Required secrets
 

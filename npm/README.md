@@ -61,9 +61,9 @@ smart-query --help
 To publish this wrapper for real `npm install -g smart-query` use, release assets should be uploaded with names like:
 
 ```text
-smart-query-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
-smart-query-v0.1.0-aarch64-apple-darwin.tar.gz
-smart-query-v0.1.0-x86_64-pc-windows-msvc.tar.gz
+smart-query-v0.1.1-x86_64-unknown-linux-gnu.tar.gz
+smart-query-v0.1.1-aarch64-apple-darwin.tar.gz
+smart-query-v0.1.1-x86_64-pc-windows-msvc.tar.gz
 ```
 
 Each archive should unpack to a binary named:
